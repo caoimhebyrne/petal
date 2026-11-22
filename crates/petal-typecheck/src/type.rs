@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt::Display};
 
 /// A unique ID assigned to a [`TypeKind`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -14,6 +14,16 @@ pub enum TypeKind {
 
     /// An invalid type.
     Invalid,
+}
+
+impl Display for TypeKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Void => write!(f, "void"),
+            Self::Integer(bits) => write!(f, "i{bits}"),
+            Self::Invalid => write!(f, "<invalid>"),
+        }
+    }
 }
 
 pub struct Types {

@@ -84,8 +84,11 @@ impl Typechecker {
                 if !self.types_match(value_type, signature.return_type) {
                     self.result.diagnostics.push(Diagnostic::error(
                         span,
-                        // TODO: TypeId -> Display
-                        "returned value does not match function's return type",
+                        format!(
+                            "cannot return value of type '{}' from function with return type '{}'",
+                            self.result.types.get(value_type),
+                            self.result.types.get(signature.return_type)
+                        ),
                     ));
                 }
             }
@@ -108,8 +111,10 @@ impl Typechecker {
 impl Typechecker {
     /// Resolve the type described by a [`TypeExpression`].
     fn resolve(&mut self, expression: &TypeExpression) -> TypeId {
-        let kind = if let "i32" = expression.name.as_str() {
+        let kind = if expression.name.as_str() == "i32" {
             TypeKind::Integer(32)
+        } else if expression.name.as_str() == "i8" {
+            TypeKind::Integer(8)
         } else {
             self.result.diagnostics.push(Diagnostic::error(
                 expression.span,
@@ -258,7 +263,7 @@ mod test {
 
         assert_eq!(result.diagnostics, vec![Diagnostic::error(
             Span::new(21, 22),
-            "returned value does not match function's return type"
+            "cannot return value of type 'i32' from function with return type 'void'"
         )]);
     }
 
@@ -270,7 +275,7 @@ mod test {
 
         assert_eq!(result.diagnostics, vec![Diagnostic::error(
             Span::new(21, 27),
-            "returned value does not match function's return type"
+            "cannot return value of type 'void' from function with return type 'i32'"
         )]);
     }
 
