@@ -86,6 +86,16 @@ impl Parser<'_, '_> {
 
         self.cursor.consume()
     }
+
+    /// Consumes the token at the parser's current position if it is of the provided kind, returning [`None`] (without
+    /// producing a diagnostic) otherwise.
+    fn consume_if(&mut self, kind: TokenKind) -> Option<Token> {
+        if self.cursor.peek()?.kind != kind {
+            return None;
+        }
+
+        self.cursor.consume()
+    }
 }
 
 impl Parser<'_, '_> {
@@ -119,7 +129,36 @@ impl Parser<'_, '_> {
 
         // Then, there must be an opening parenthesis, followed by a closing parenthesis
         self.expect(TokenKind::OpenParen)?;
-        self.expect(TokenKind::CloseParen)?;
+
+        let mut parameters: Vec<FunctionParameter> = Vec::new();
+
+        loop {
+            if self.consume_if(TokenKind::CloseParen).is_some() {
+                break;
+            }
+
+            let parameter_name_token = self.expect(TokenKind::Identifier)?;
+            let parameter_name = parameter_name_token.span.slice(self.source);
+
+            self.expect(TokenKind::Colon)?;
+
+            let type_name_token = self.expect(TokenKind::Identifier)?;
+            let r#type = TypeExpression {
+                name: type_name_token.span.slice(self.source).to_string(),
+                span: type_name_token.span,
+            };
+
+            parameters.push(FunctionParameter {
+                name: parameter_name.to_string(),
+                r#type,
+            });
+
+            // If there's no comma after an argument, then the argument list must end here.
+            if self.consume_if(TokenKind::Comma).is_none() {
+                self.expect(TokenKind::CloseParen)?;
+                break;
+            }
+        }
 
         // There may be an arrow, which indicates that a return type is being specified.
         let return_type = if self.cursor.consume_if(|it| it.kind == TokenKind::Arrow).is_some() {
@@ -140,6 +179,7 @@ impl Parser<'_, '_> {
         Some(FunctionDefinition {
             id: self.create_func_id(),
             name: name_token.span.slice(self.source).to_string(),
+            parameters,
             return_type,
             body,
             span,
@@ -212,7 +252,32 @@ impl Parser<'_, '_> {
 impl Parser<'_, '_> {
     /// Parse an expression at the parser's current position.
     fn parse_expression(&mut self) -> Option<Expression> {
-        self.parse_number_expression()
+        let token = self.cursor.peek()?;
+        match token.kind {
+            TokenKind::Identifier => {
+                self.cursor.consume();
+
+                if self.cursor.peek().map_or_default(|it| it.kind == TokenKind::OpenParen) {
+                    self.parse_function_call(token)
+                } else {
+                    let identifier = token.span.slice(self.source);
+                    Some(Expression::IdentifierReference { id: self.create_expr_id(), value: identifier.to_string(), span: token.span })
+                }
+            }
+
+            TokenKind::Number => self.parse_number_expression(),
+
+            _ => {
+                self.cursor.consume();
+
+                self.diagnostics.push(Diagnostic::error(
+                    token.span,
+                    format!("unable to parse expression from token: '{token:?}'"),
+                ));
+
+                None
+            }
+        }
     }
 
     /// Parse a number expression at the parser's current position.
@@ -244,6 +309,37 @@ impl Parser<'_, '_> {
             value: int,
             span: token.span,
         })
+    }
+
+    /// Parse a function call expression at the parser's current position.
+    fn parse_function_call(&mut self, identifier_token: Token) -> Option<Expression> {
+        let identifier = identifier_token.span.slice(self.source);
+
+        self.expect(TokenKind::OpenParen)?;
+
+        let mut arguments: Vec<Expression> = Vec::new();
+
+        let close_paren_token = loop {
+            if let Some(token) = self.consume_if(TokenKind::CloseParen) {
+                break token;
+            }
+
+            arguments.push(self.parse_expression()?);
+
+            // If there's no comma after an argument, then the argument list must end here.
+            if self.consume_if(TokenKind::Comma).is_none() {
+                break self.expect(TokenKind::CloseParen)?;
+            }
+        };
+
+        let span = identifier_token.span.until(close_paren_token.span);
+
+        Some(Expression::FunctionCall(FunctionCall {
+            id: self.create_expr_id(),
+            name: identifier.to_string(),
+            arguments,
+            span,
+        }))
     }
 }
 
@@ -307,6 +403,7 @@ mod test {
             id: FunctionId(0),
             name: "main".to_string(),
             return_type: None,
+            parameters: Vec::new(),
             body: Block {
                 statements: vec![],
                 span: Span::new(12, 14)
@@ -330,6 +427,7 @@ mod test {
                 name: "i32".to_string(),
                 span: Span::new(15, 18)
             }),
+            parameters: Vec::new(),
             body: Block {
                 statements: vec![],
                 span: Span::new(19, 21)
@@ -350,6 +448,7 @@ mod test {
             id: FunctionId(0),
             name: "main".to_string(),
             return_type: None,
+            parameters: Vec::new(),
             body: Block {
                 statements: vec![Statement::Return(ReturnStatement {
                     value: None,
@@ -375,6 +474,7 @@ mod test {
             id: FunctionId(0),
             name: "main".to_string(),
             return_type: None,
+            parameters: Vec::new(),
             body: Block {
                 statements: vec![Statement::Return(ReturnStatement {
                     value: Some(Expression::IntegerLiteral {

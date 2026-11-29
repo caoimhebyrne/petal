@@ -26,6 +26,9 @@ pub struct FunctionDefinition {
     /// The name of the function.
     pub name: String,
 
+    /// The parameters of the function.
+    pub parameters: Vec<FunctionParameter>,
+
     /// The return type of the function.
     pub return_type: Option<TypeExpression>,
 
@@ -34,6 +37,15 @@ pub struct FunctionDefinition {
 
     /// The [`Span`] that the function definition covers.
     pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FunctionParameter {
+    /// The name of the parameter.
+    pub name: String,
+
+    /// The type of the parameter.
+    pub r#type: TypeExpression,
 }
 
 /// A unique identifier assigned to a function.

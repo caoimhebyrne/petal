@@ -1,9 +1,11 @@
+use std::collections::HashMap;
+
 use cranelift::{
-    module::{self, Module},
+    module::{self, FuncId, Module},
     native, object,
     prelude::*,
 };
-use petal_ast::Definition;
+use petal_ast::{Definition, FunctionId};
 use petal_typecheck::{TypeId, TypeKind, TypecheckerResult};
 
 use crate::function::FunctionCodegen;
@@ -16,6 +18,8 @@ struct Codegen<'a> {
     builder_context: FunctionBuilderContext,
     check_result: &'a TypecheckerResult,
     context: codegen::Context,
+    dump_ir: bool,
+    func_ids: HashMap<FunctionId, FuncId>,
     module: object::ObjectModule,
 }
 
@@ -26,7 +30,7 @@ impl<'a> Codegen<'a> {
     /// a JIT module.
     ///
     /// <https://github.com/bytecodealliance/cranelift-jit-demo/blob/main/src/jit.rs>
-    fn new<V>(check_result: &'a TypecheckerResult, object_name: V) -> Self
+    fn new<V>(check_result: &'a TypecheckerResult, object_name: V, dump_ir: bool) -> Self
     where
         V: Into<Vec<u8>>,
     {
@@ -47,6 +51,8 @@ impl<'a> Codegen<'a> {
             builder_context: FunctionBuilderContext::new(),
             check_result,
             context: module.make_context(),
+            dump_ir,
+            func_ids: HashMap::new(),
             module,
         }
     }
@@ -67,6 +73,14 @@ impl Codegen<'_> {
             Definition::Function(function) => {
                 let function_signature = self.check_result.signature_of(function.id);
 
+                let mut parameters: Vec<Type> = Vec::with_capacity(function_signature.parameters.len());
+
+                for parameter in &function_signature.parameters {
+                    let r#type = self.type_of(parameter.r#type);
+                    self.context.func.signature.params.push(AbiParam::new(r#type));
+                    parameters.push(r#type);
+                }
+
                 // for non-void types, we can push the return type to the signature
                 if function_signature.return_type != self.check_result.types.void() {
                     let return_type = self.type_of(function_signature.return_type);
@@ -75,6 +89,9 @@ impl Codegen<'_> {
 
                 let function_codegen = FunctionCodegen {
                     builder: FunctionBuilder::new(&mut self.context.func, &mut self.builder_context),
+                    check_result: self.check_result,
+                    func_ids: &self.func_ids,
+                    parameters,
                     module: &mut self.module,
                 };
 
@@ -84,6 +101,15 @@ impl Codegen<'_> {
                     .module
                     .declare_function(&function.name, module::Linkage::Export, &self.context.func.signature)
                     .expect("failed to declare function");
+
+                self.func_ids.insert(function.id, id);
+
+                if self.dump_ir {
+                    println!("; {}", function.name);
+                    // Name the function after its id so that it matches how call sites refer to it.
+                    self.context.func.name = codegen::ir::UserFuncName::user(0, id.as_u32());
+                    println!("{}", self.context.func);
+                }
 
                 self.module
                     .define_function(id, &mut self.context)
@@ -106,8 +132,8 @@ impl Codegen<'_> {
     }
 }
 
-pub fn codegen(check_result: &TypecheckerResult, definitions: &[Definition]) -> Vec<u8> {
-    let mut codegen = Codegen::new(check_result, "main");
+pub fn codegen(check_result: &TypecheckerResult, definitions: &[Definition], dump_ir: bool) -> Vec<u8> {
+    let mut codegen = Codegen::new(check_result, "main", dump_ir);
 
     for definition in definitions {
         codegen.visit_definition(definition);

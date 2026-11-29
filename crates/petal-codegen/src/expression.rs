@@ -1,4 +1,11 @@
-use cranelift::codegen::ir::{InstBuilder, Value, types};
+use cranelift::{
+    codegen::{
+        entity::EntityRef,
+        ir::{InstBuilder, Value, types},
+    },
+    frontend::Variable,
+    module::Module,
+};
 use petal_ast::Expression;
 
 use crate::function::FunctionCodegen;
@@ -7,6 +14,24 @@ impl FunctionCodegen<'_> {
     pub(crate) fn visit_expression(&mut self, expression: &Expression) -> Value {
         match expression {
             Expression::IntegerLiteral { value, .. } => self.builder.ins().iconst(types::I32, *value),
+
+            Expression::IdentifierReference { .. } => self.builder.use_var(Variable::new(0)),
+
+            Expression::FunctionCall(function_call) => {
+                let function_id = self.check_result.function_id_of(function_call.id);
+                let codegen_func_id = self.func_ids[&function_id];
+
+                let function_reference = self.module.declare_func_in_func(codegen_func_id, self.builder.func);
+
+                let arguments: Vec<Value> = function_call
+                    .arguments
+                    .iter()
+                    .map(|it| self.visit_expression(it))
+                    .collect();
+
+                let instruction = self.builder.ins().call(function_reference, &arguments);
+                self.builder.inst_results(instruction)[0]
+            }
         }
     }
 }

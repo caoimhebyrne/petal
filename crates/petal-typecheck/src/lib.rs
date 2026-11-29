@@ -1,16 +1,45 @@
 mod signature;
 mod r#type;
 
+use std::collections::HashMap;
+
 use petal_ast::{Block, Definition, Expression, ExpressionId, FunctionId, ParseResult, Statement, TypeExpression};
 use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
 pub use signature::*;
 pub use r#type::*;
+
+#[derive(Default)]
+struct Scope {
+    /// The variables defined in this scope (by name).
+    variables: HashMap<String, TypeId>,
+}
+
+impl Scope {
+    /// Declares a variable.
+    /// This function will return `false` if the variable is already declared.
+    pub fn declare_variable(&mut self, name: String, type_id: TypeId) -> bool {
+        if self.variables.contains_key(&name) {
+            return false;
+        }
+
+        self.variables.insert(name, type_id);
+        true
+    }
+
+    /// Returns the [`TypeId`] for the variable with the provided name.
+    pub fn get_variable_type(&self, name: &str) -> Option<&TypeId> {
+        self.variables.get(name)
+    }
+}
 
 struct Typechecker {
     result: TypecheckerResult,
 
     /// The signature of the function that is currently being checked.
     signature: Option<Signature>,
+
+    /// The scope that is currently being checked.
+    scope: Option<Scope>,
 }
 
 impl Typechecker {
@@ -19,6 +48,7 @@ impl Typechecker {
         Self {
             result: TypecheckerResult::new(expression_count, function_count),
             signature: None,
+            scope: None,
         }
     }
 }
@@ -38,8 +68,23 @@ impl Typechecker {
                     None => self.result.types.void(),
                 };
 
-                let signature = Signature { return_type };
-                self.result.set_function_signature(function.id, signature);
+                let parameters = function
+                    .parameters
+                    .iter()
+                    .map(|it| Parameter {
+                        name: it.name.clone(),
+                        r#type: self.resolve(&it.r#type),
+                    })
+                    .collect();
+
+                let signature = Signature {
+                    function_id: function.id,
+                    name: function.name.clone(),
+                    parameters,
+                    return_type,
+                };
+
+                self.result.set_function_signature(function.id, signature.clone());
 
                 self.signature = Some(signature);
                 self.check_block(&function.body);
@@ -65,9 +110,20 @@ impl Typechecker {
 
     /// Checks the types involved in the provided [`Block`] (recursively).
     fn check_block(&mut self, block: &Block) {
+        let mut scope = Scope::default();
+
+        // Whenever we create a scope, we must ensure that the function's parameters are available within it.
+        for parameter in &self.signature.as_ref().unwrap().parameters {
+            scope.declare_variable(parameter.name.clone(), parameter.r#type);
+        }
+
+        self.scope = Some(scope);
+
         for statement in &block.statements {
             self.check_statement(statement);
         }
+
+        self.scope = None;
     }
 
     /// Checks the types involved in the provided statement.
@@ -79,7 +135,10 @@ impl Typechecker {
                     None => (self.result.types.void(), statement.span()),
                 };
 
-                let signature = self.signature.expect("return statement outside of function definition");
+                let signature = self
+                    .signature
+                    .as_ref()
+                    .expect("return statement outside of function definition");
 
                 if !self.types_match(value_type, signature.return_type) {
                     self.result.diagnostics.push(Diagnostic::error(
@@ -97,13 +156,46 @@ impl Typechecker {
 
     /// Checks the types involved in the provided expression.
     fn check_expression(&mut self, expression: &Expression) -> TypeId {
-        let (id, type_kind) = match expression {
+        let type_id = match expression {
             // TODO: Infer the size of the integer based on its value.
-            Expression::IntegerLiteral { id, .. } => (id, TypeKind::Integer(32)),
+            Expression::IntegerLiteral { .. } => self.result.types.intern(TypeKind::Integer(32)),
+
+            Expression::IdentifierReference { value, span, .. } => {
+                if let Some(variable_type) = self.scope.as_ref().and_then(|it| it.get_variable_type(value)) {
+                    *variable_type
+                } else {
+                    self.result.diagnostics.push(Diagnostic::error(
+                        *span,
+                        format!("variable named '{value}' does not exist"),
+                    ));
+
+                    self.result.types.invalid()
+                }
+            }
+
+            Expression::FunctionCall(function_call) => {
+                let Some((function_id, return_type)) = self
+                    .result
+                    .function_signatures
+                    .iter()
+                    .filter_map(Option::as_ref)
+                    .find(|it| it.name == function_call.name)
+                    .map(|it| (it.function_id, it.return_type))
+                else {
+                    self.result.diagnostics.push(Diagnostic::error(
+                        function_call.span,
+                        format!("function named '{}' does not exist", function_call.name),
+                    ));
+
+                    return self.result.types.invalid();
+                };
+
+                self.result.set_function_call_id(function_call.id, function_id);
+                return_type
+            }
         };
 
-        let type_id = self.result.types.intern(type_kind);
-        self.result.set_expression_type(*id, type_id);
+        self.result.set_expression_type(expression.id(), type_id);
         type_id
     }
 }
@@ -146,6 +238,10 @@ pub struct TypecheckerResult {
     /// [`TypecheckerResult::signature_of`] to read it.
     function_signatures: Vec<Option<Signature>>,
 
+    /// The ID of the function that an expression is calling, indexed by [`ExpressionId`].
+    /// Use [`TypecheckerResult::function_id_of`] to read it.
+    function_call_ids: Vec<Option<FunctionId>>,
+
     /// The diagnostics produced while checking the source.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -157,6 +253,7 @@ impl TypecheckerResult {
             types: Types::default(),
             expression_types: vec![None; expression_count as usize],
             function_signatures: vec![None; function_count as usize],
+            function_call_ids: vec![None; expression_count as usize],
             diagnostics: Vec::new(),
         }
     }
@@ -173,6 +270,13 @@ impl TypecheckerResult {
         let slot = &mut self.function_signatures[id.index()];
         debug_assert!(slot.is_none(), "function {id:?} was checked twice");
         *slot = Some(signature);
+    }
+
+    /// Sets the function ID of a call to a function.
+    fn set_function_call_id(&mut self, id: ExpressionId, function_id: FunctionId) {
+        let slot = &mut self.function_call_ids[id.index()];
+        debug_assert!(slot.is_none(), "function call for expression {id:?} was checked twice");
+        *slot = Some(function_id);
     }
 }
 
@@ -191,8 +295,19 @@ impl TypecheckerResult {
     /// # Panics
     ///
     /// This function will panic if the function was not type checked.
-    pub fn signature_of(&self, id: FunctionId) -> Signature {
-        self.function_signatures[id.index()].expect("function was not type checked")
+    pub fn signature_of(&self, id: FunctionId) -> &Signature {
+        self.function_signatures[id.index()]
+            .as_ref()
+            .expect("function was not type checked")
+    }
+
+    /// Return the [`FunctionId`] of the function being called by the provided [`ExpressionId`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic if the function call expression was not typechecked.
+    pub fn function_id_of(&self, id: ExpressionId) -> FunctionId {
+        self.function_call_ids[id.index()].expect("function call expression was not type checked")
     }
 
     /// Return whether compilation can continue (i.e. whether there are any error diagnostics in the result).

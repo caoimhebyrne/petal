@@ -16,18 +16,22 @@ fn main() -> ExitCode {
     let program_name = arguments.next().unwrap_or("petal".into());
 
     let Some(path) = arguments.next() else {
-        eprintln!("usage: {program_name} <path> [-o <output>] [--dump-ast] [--dump-tokens]");
+        eprintln!("usage: {program_name} <path> [-o <output>] [--dump-ast] [--dump-ir] [--dump-tokens]");
         return ExitCode::FAILURE;
     };
 
     let mut dump_tokens = false;
     let mut dump_ast = false;
+    let mut dump_ir = false;
+    let mut no_emit = false;
     let mut output_path = None;
 
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--dump-tokens" => dump_tokens = true,
             "--dump-ast" => dump_ast = true,
+            "--dump-ir" => dump_ir = true,
+            "--no-emit" => no_emit = true,
             "-o" => {
                 let Some(path) = arguments.next() else {
                     eprintln!("expected a path after '-o'");
@@ -80,45 +84,49 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let object = codegen(&check_result, &parse_result.definitions);
+    let object = codegen(&check_result, &parse_result.definitions, dump_ir);
 
     let source_path = PathBuf::from(path);
     let binary_file_name = output_path.unwrap_or_else(|| source_path.with_extension(""));
 
-    // Without an extension on the source file, the default output path would overwrite the source file.
-    if binary_file_name == source_path {
-        eprintln!(
-            "refusing to overwrite source file '{}', pass '-o <output>' to choose an output path",
-            source_path.display()
+    if no_emit {
+        eprintln!("Not emitting an object file or an executable as `--no-emit` was passed");
+    } else {
+        // Without an extension on the source file, the default output path would overwrite the source file.
+        if binary_file_name == source_path {
+            eprintln!(
+                "refusing to overwrite source file '{}', pass '-o <output>' to choose an output path",
+                source_path.display()
+            );
+            return ExitCode::FAILURE;
+        }
+
+        let mut object_file_name = binary_file_name.clone().into_os_string();
+        object_file_name.push(".o");
+        let object_file_name = PathBuf::from(object_file_name);
+
+        fs::write(&object_file_name, object).expect("failed to write object file");
+
+        let link_status = Command::new("cc")
+            .arg(&object_file_name)
+            .arg("-o")
+            .arg(&binary_file_name)
+            .status()
+            .expect("failed to spawn cc to link object");
+
+        if !link_status.success() {
+            eprintln!("failed to link {}", object_file_name.display());
+            return ExitCode::FAILURE;
+        }
+
+        let _ = fs::remove_file(object_file_name);
+
+        println!(
+            "Compiled source file '{}' to executable '{}'",
+            source_path.display(),
+            binary_file_name.display()
         );
-        return ExitCode::FAILURE;
     }
-
-    let mut object_file_name = binary_file_name.clone().into_os_string();
-    object_file_name.push(".o");
-    let object_file_name = PathBuf::from(object_file_name);
-
-    fs::write(&object_file_name, object).expect("failed to write object file");
-
-    let link_status = Command::new("cc")
-        .arg(&object_file_name)
-        .arg("-o")
-        .arg(&binary_file_name)
-        .status()
-        .expect("failed to spawn cc to link object");
-
-    if !link_status.success() {
-        eprintln!("failed to link {}", object_file_name.display());
-        return ExitCode::FAILURE;
-    }
-
-    let _ = fs::remove_file(object_file_name);
-
-    println!(
-        "Compiled source file '{}' to executable '{}'",
-        source_path.display(),
-        binary_file_name.display()
-    );
 
     ExitCode::SUCCESS
 }
