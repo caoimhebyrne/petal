@@ -1,8 +1,6 @@
 mod char_cursor;
-mod token_cursor;
 
 pub use char_cursor::*;
-pub use token_cursor::*;
 
 /// An iterator-like trait.
 ///

@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use petal_span::Span;
 
 /// A token parsed from source code.
@@ -40,8 +42,41 @@ pub enum TokenKind {
 
     Arrow,
 
-    Comment,
     Unknown,
+}
+
+impl Display for TokenKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TokenKind::Identifier => write!(f, "identifier"),
+            TokenKind::Keyword(keyword) => write!(f, "keyword `{keyword}`"),
+            TokenKind::Number => write!(f, "number"),
+
+            TokenKind::OpenBrace => write!(f, "`{{`"),
+            TokenKind::CloseBrace => write!(f, "`}}`"),
+            TokenKind::OpenParen => write!(f, "`(`"),
+            TokenKind::CloseParen => write!(f, "`)`"),
+            TokenKind::Colon => write!(f, "`:`"),
+            TokenKind::Semicolon => write!(f, "`;`"),
+            TokenKind::Comma => write!(f, "`,`"),
+            TokenKind::Hyphen => write!(f, "`-`"),
+            TokenKind::Slash => write!(f, "`/`"),
+            TokenKind::Equals => write!(f, "`=`"),
+
+            TokenKind::Arrow => write!(f, "`->`"),
+
+            TokenKind::Unknown => write!(f, "unknown token"),
+        }
+    }
+}
+
+impl Display for KeywordKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            KeywordKind::Func => write!(f, "func"),
+            KeywordKind::Return => write!(f, "return"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

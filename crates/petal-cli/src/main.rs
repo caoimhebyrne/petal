@@ -57,7 +57,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let parse_result = petal_ast::parse(&source, tokens);
+    let parse_result = petal_ast::parse(&source, tokens.collect());
 
     if args.dump_ast {
         for definition in &parse_result.definitions {

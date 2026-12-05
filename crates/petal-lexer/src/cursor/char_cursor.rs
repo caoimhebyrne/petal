@@ -27,6 +27,14 @@ impl<'a> CharCursor<'a> {
         // metadata, so this operation is not expensive.
         self.string.len() - self.chars.as_str().len()
     }
+
+    /// Return the character `n` positions ahead of the cursor, without advancing it. `peek_nth(0)` is equivalent to
+    /// [`Cursor::peek`].
+    pub fn peek_nth(&self, n: usize) -> Option<char> {
+        // cloning the iterator is cheap, as it only clones the pointer that the iterator is currently at, alongside
+        // some metadata.
+        self.chars.clone().nth(n)
+    }
 }
 
 impl Cursor<char> for CharCursor<'_> {
@@ -35,8 +43,6 @@ impl Cursor<char> for CharCursor<'_> {
     }
 
     fn peek(&mut self) -> Option<char> {
-        // cloning the iterator is cheap, as it only clones the pointer that the iterator is currently at, alongside
-        // some metadata.
-        self.chars.clone().next()
+        self.peek_nth(0)
     }
 }

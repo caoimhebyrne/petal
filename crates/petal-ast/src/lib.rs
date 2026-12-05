@@ -6,16 +6,15 @@ mod type_expression;
 pub use definition::*;
 pub use expression::*;
 use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
-use petal_lexer::{Cursor, KeywordKind, Token, TokenCursor, TokenKind};
+use petal_lexer::{KeywordKind, Token, TokenKind};
 use petal_span::Span;
 pub use statement::*;
 pub use type_expression::*;
 
 struct Parser<'a, 'd> {
     source: &'a str,
-
-    /// The iterator to consume tokens from.
-    cursor: TokenCursor<'a>,
+    tokens: Vec<Token>,
+    cursor: usize,
 
     /// The [`Vec`] of [`Diagnostic`]s to push to.
     diagnostics: &'d mut Vec<Diagnostic>,
@@ -29,14 +28,11 @@ struct Parser<'a, 'd> {
 
 impl<'a, 'd> Parser<'a, 'd> {
     /// Create a new [`Parser`] consuming the provided [`Iterator`] of [`Token`]s.
-    pub fn new(
-        source: &'a str,
-        tokens: impl Iterator<Item = Token> + 'a,
-        diagnostics: &'d mut Vec<Diagnostic>,
-    ) -> Self {
+    pub fn new(source: &'a str, tokens: Vec<Token>, diagnostics: &'d mut Vec<Diagnostic>) -> Self {
         Self {
             source,
-            cursor: TokenCursor::new(tokens, /* skip_comments */ true),
+            tokens,
+            cursor: 0,
             diagnostics,
             expression_id: 0,
             function_id: 0,
@@ -59,50 +55,65 @@ impl<'a, 'd> Parser<'a, 'd> {
 }
 
 impl Parser<'_, '_> {
-    /// Expects a token of a certain kind to be at the parser's current position. If the token matches the expected
-    /// kind, it will be consumed.
-    ///
-    /// If the token at the parser's current position does not match the expected kind, an error diagnostic will be
-    /// produced, and [`None`] will be returned.
-    fn expect(&mut self, kind: TokenKind) -> Option<Token> {
-        let Some(token) = self.cursor.peek() else {
-            // TODO: use the last span that we visited
-            self.diagnostics.push(Diagnostic::error(
-                Span::default(),
-                format!("expected token '{kind:?}' but reached the end of the file"),
-            ));
-
-            return None;
-        };
-
-        if token.kind != kind {
-            self.diagnostics.push(Diagnostic::error(
-                token.span,
-                format!("expected token '{kind:?}' but got '{:?}'", token.kind),
-            ));
-
-            return None;
-        }
-
-        self.cursor.consume()
+    /// Returns the [`TokenKind`] which is `n` tokens from the current position.
+    fn nth(&self, n: usize) -> Option<TokenKind> {
+        self.tokens.get(self.cursor + n).map(|it| it.kind)
     }
 
-    /// Consumes the token at the parser's current position if it is of the provided kind, returning [`None`] (without
-    /// producing a diagnostic) otherwise.
-    fn consume_if(&mut self, kind: TokenKind) -> Option<Token> {
-        if self.cursor.peek()?.kind != kind {
-            return None;
+    /// Returns whether the token at the current position is equal to `kind`.
+    fn is(&self, kind: TokenKind) -> bool {
+        self.nth(0) == Some(kind)
+    }
+
+    /// Returns the [`Token`] at the lexer's current position, if it is of the provided `kind`.
+    /// If the token does not have a matching kind, no diagnostic will be emitted.
+    fn eat(&mut self, kind: TokenKind) -> Option<Token> {
+        self.tokens
+            .get(self.cursor)
+            .take_if(|it| it.kind == kind)
+            .inspect(|_| self.cursor += 1)
+            .copied()
+    }
+
+    /// Returns the [`Token`] at the lexer's current position, if it is of the provided `kind`.
+    /// If the token does not have a matching kind, a diagnostic will be emitted.
+    fn expect(&mut self, kind: TokenKind) -> Option<Token> {
+        let Some(token) = self.tokens.get(self.cursor) else {
+            return self.error(
+                // we don't have a token, so we've reached the end of the file. we must use the position of the last
+                // token that we parsed, or just the start of the file (it's empty).
+                self.tokens.last().map_or_default(|it| it.span),
+                format!("expected {kind} but reached the end of the file"),
+            );
+        };
+
+        self.cursor += 1;
+
+        if token.kind != kind {
+            return self.error(token.span, format!("expected {} but got {}", kind, token.kind));
         }
 
-        self.cursor.consume()
+        Some(*token)
+    }
+
+    /// Advances the cursor by one.
+    fn next(&mut self) {
+        self.cursor += 1;
+    }
+
+    /// Emits an error diagnostic at the provided `span` with the `msg`.
+    fn error<T>(&mut self, span: Span, message: impl Into<String>) -> Option<T> {
+        self.diagnostics.push(Diagnostic::error(span, message));
+        None
     }
 }
 
 impl Parser<'_, '_> {
     /// Return the definition at the parser's current position, advancing its cursor.
     pub fn next_definition(&mut self) -> Option<Definition> {
-        // If we have reached the end of the stream, then there is nothing else to parse.
-        self.cursor.peek()?;
+        // we peek at the current token to see if there's anything left to parse. if we've reached the end of the file,
+        // then we can just return up.
+        let _ = self.nth(0)?;
 
         // TODO: If `None` is returned from this, we should consume tokens until we reach a token that is valid for a
         //       definition (i.e. in this case, another `func` keyword).
@@ -123,7 +134,7 @@ impl Parser<'_, '_> {
         let mut parameters: Vec<FunctionParameter> = Vec::new();
 
         loop {
-            if self.consume_if(TokenKind::CloseParen).is_some() {
+            if self.eat(TokenKind::CloseParen).is_some() {
                 break;
             }
 
@@ -144,14 +155,14 @@ impl Parser<'_, '_> {
             });
 
             // If there's no comma after an argument, then the argument list must end here.
-            if self.consume_if(TokenKind::Comma).is_none() {
+            if self.eat(TokenKind::Comma).is_none() {
                 self.expect(TokenKind::CloseParen)?;
                 break;
             }
         }
 
         // There may be an arrow, which indicates that a return type is being specified.
-        let return_type = if self.cursor.consume_if(|it| it.kind == TokenKind::Arrow).is_some() {
+        let return_type = if self.eat(TokenKind::Arrow).is_some() {
             let return_type_name_token = self.expect(TokenKind::Identifier)?;
 
             Some(TypeExpression {
@@ -183,7 +194,7 @@ impl Parser<'_, '_> {
 
         let mut statements: Vec<Statement> = Vec::new();
 
-        while self.cursor.peek().map_or_default(|it| it.kind != TokenKind::CloseBrace) {
+        while !self.is(TokenKind::CloseBrace) {
             statements.push(self.next_statement()?);
         }
 
@@ -200,7 +211,7 @@ impl Parser<'_, '_> {
 impl Parser<'_, '_> {
     /// Parse a statement at the parser's current position.
     fn next_statement(&mut self) -> Option<Statement> {
-        let token = self.cursor.peek()?;
+        let token = self.tokens.get(self.cursor).copied()?;
 
         let statement = match token.kind {
             TokenKind::Keyword(KeywordKind::Return) => self.next_return_statement().map(Statement::Return)?,
@@ -217,7 +228,6 @@ impl Parser<'_, '_> {
         };
 
         self.expect(TokenKind::Semicolon)?;
-
         Some(statement)
     }
 
@@ -226,7 +236,7 @@ impl Parser<'_, '_> {
         let keyword_token = self.expect(TokenKind::Keyword(KeywordKind::Return))?;
 
         // If the next token is a semicolon, then there is no value being returned.
-        if self.cursor.peek().map_or_default(|it| it.kind == TokenKind::Semicolon) {
+        if self.is(TokenKind::Semicolon) {
             return Some(ReturnStatement {
                 value: None,
                 span: keyword_token.span,
@@ -273,12 +283,15 @@ impl Parser<'_, '_> {
 impl Parser<'_, '_> {
     /// Parse an expression at the parser's current position.
     fn parse_expression(&mut self) -> Option<Expression> {
-        let token = self.cursor.peek()?;
-        match token.kind {
-            TokenKind::Identifier => {
-                self.cursor.consume();
+        let token = self.tokens.get(self.cursor).copied()?;
 
-                if self.cursor.peek().map_or_default(|it| it.kind == TokenKind::OpenParen) {
+        match token.kind {
+            TokenKind::Number => self.parse_number_expression(),
+
+            TokenKind::Identifier => {
+                self.next();
+
+                if self.is(TokenKind::OpenParen) {
                     self.parse_function_call(token)
                 } else {
                     let identifier = token.span.slice(self.source);
@@ -290,10 +303,8 @@ impl Parser<'_, '_> {
                 }
             }
 
-            TokenKind::Number => self.parse_number_expression(),
-
             _ => {
-                self.cursor.consume();
+                self.next();
 
                 self.diagnostics.push(Diagnostic::error(
                     token.span,
@@ -345,14 +356,14 @@ impl Parser<'_, '_> {
         let mut arguments: Vec<Expression> = Vec::new();
 
         let close_paren_token = loop {
-            if let Some(token) = self.consume_if(TokenKind::CloseParen) {
+            if let Some(token) = self.eat(TokenKind::CloseParen) {
                 break token;
             }
 
             arguments.push(self.parse_expression()?);
 
             // If there's no comma after an argument, then the argument list must end here.
-            if self.consume_if(TokenKind::Comma).is_none() {
+            if self.eat(TokenKind::Comma).is_none() {
                 break self.expect(TokenKind::CloseParen)?;
             }
         };
@@ -394,7 +405,7 @@ impl ParseResult {
 }
 
 /// Parse definitions from the provided [`Iterator`] of [`Token`]s.
-pub fn parse<'a>(source: &'a str, tokens: impl Iterator<Item = Token> + 'a) -> ParseResult {
+pub fn parse(source: &str, tokens: Vec<Token>) -> ParseResult {
     let mut result = ParseResult::default();
 
     let mut parser = Parser::new(source, tokens, &mut result.diagnostics);

@@ -24,7 +24,15 @@ impl<'a> Lexer<'a> {
     /// Return the token at the lexer's current position, advancing its cursor.
     pub fn next_token(&mut self) -> Option<Token> {
         // Before we parse a token, we must consume any whitespace, otherwise the offsets will be all wrong.
-        self.cursor.consume_while(char::is_whitespace);
+        loop {
+            self.cursor.consume_while(char::is_whitespace);
+
+            if self.cursor.peek() == Some('/') && self.cursor.peek_nth(1) == Some('/') {
+                self.cursor.consume_while(|c| c != '\n');
+            } else {
+                break;
+            }
+        }
 
         let start = self.cursor.offset();
         let kind = self.next_token_kind()?;
@@ -65,14 +73,7 @@ impl<'a> Lexer<'a> {
                 }
             }
 
-            '/' => {
-                if self.cursor.consume_if(|it| it == '/').is_some() {
-                    self.cursor.consume_while(|it| it != '\n');
-                    TokenKind::Comment
-                } else {
-                    TokenKind::Slash
-                }
-            }
+            '/' => TokenKind::Slash,
 
             char if Self::is_identifier_start(char) => {
                 self.cursor.consume_while(Self::is_identifier);
