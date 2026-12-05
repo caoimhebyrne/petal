@@ -157,7 +157,7 @@ impl Typechecker {
     /// Checks the types involved in the provided expression.
     fn check_expression(&mut self, expression: &Expression) -> TypeId {
         let type_id = match expression {
-            // TODO: Infer the size of the integer based on its value.
+            // todo: infer the size of the integer based on its value.
             Expression::IntegerLiteral { .. } => self.result.types.intern(TypeKind::Integer(32)),
 
             Expression::IdentifierReference { value, span, .. } => {
@@ -174,14 +174,16 @@ impl Typechecker {
             }
 
             Expression::FunctionCall(function_call) => {
-                let Some((function_id, return_type)) = self
+                // fixme: this is ugly
+                let maybe_signature = self
                     .result
                     .function_signatures
                     .iter()
                     .filter_map(Option::as_ref)
                     .find(|it| it.name == function_call.name)
-                    .map(|it| (it.function_id, it.return_type))
-                else {
+                    .cloned();
+
+                let Some(signature) = maybe_signature else {
                     self.result.diagnostics.push(Diagnostic::error(
                         function_call.span,
                         format!("function named '{}' does not exist", function_call.name),
@@ -190,10 +192,46 @@ impl Typechecker {
                     return self.result.types.invalid();
                 };
 
-                // todo(type): check that the function parameters match the arguments that we are passing
+                self.result
+                    .set_function_call_id(function_call.id, signature.function_id);
 
-                self.result.set_function_call_id(function_call.id, function_id);
-                return_type
+                // the function call's arguments must match the parameters of the function 1-1.
+                if function_call.arguments.len() != signature.parameters.len() {
+                    self.result.diagnostics.push(Diagnostic::error(
+                        function_call.span,
+                        format!(
+                            "function named '{}' has {} parameter(s), but {} argument(s) were passed",
+                            signature.name,
+                            signature.parameters.len(),
+                            function_call.arguments.len()
+                        ),
+                    ));
+
+                    // even though the function call is invalid, the return type is still valid, so we shouldn't stop
+                    // ourselves from checking things that depend on it.
+                    return signature.return_type;
+                }
+
+                // we now know that they at least have the same amount, so we just need to check that their types match
+                for (index, parameter) in signature.parameters.iter().enumerate() {
+                    let argument = &function_call.arguments[index];
+                    let argument_type = self.check_expression(argument);
+
+                    // todo: maybe types_match should be more like assert_types_match, and it'll emit the diagnostic
+                    //       on its own? but then our error messages aren't as explicit...
+                    if !self.types_match(argument_type, parameter.r#type) {
+                        self.result.diagnostics.push(Diagnostic::error(
+                            argument.span(),
+                            format!(
+                                "parameter's type is '{}', but argument has type of '{}'",
+                                self.result.types.get(parameter.r#type),
+                                self.result.types.get(argument_type)
+                            ),
+                        ));
+                    }
+                }
+
+                signature.return_type
             }
         };
 
