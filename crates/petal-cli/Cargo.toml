@@ -7,11 +7,13 @@ repository.workspace = true
 version.workspace = true
 
 [dependencies]
+clap = { version = "4.6.10", features = ["default", "derive"] }
 petal-ast.workspace = true
 petal-codegen.workspace = true
 petal-diagnostic.workspace = true
 petal-lexer.workspace = true
 petal-typecheck.workspace = true
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

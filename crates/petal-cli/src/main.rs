@@ -1,56 +1,49 @@
 use std::{
-    env, fs,
+    fs,
+    io::Write,
     path::PathBuf,
     process::{Command, ExitCode},
 };
 
+use clap::Parser;
 use petal_codegen::codegen;
+use tempfile::NamedTempFile;
 
 use crate::diagnostic::print_diagnostics;
 
 mod diagnostic;
 
+#[derive(Parser, Debug)]
+#[command(version, about)]
+struct Args {
+    /// Whether the AST generated from the tokens of the file should be dumped to standard output.
+    #[arg(long)]
+    dump_ast: bool,
+
+    /// Whether the tokens parsed from the file should be dumped to standard output.
+    #[arg(long)]
+    dump_tokens: bool,
+
+    /// Whether the intermediate representation of the code (before compilation) should be dumped to standard output.
+    #[arg(long)]
+    dump_ir: bool,
+
+    /// The path that the output should be written to.
+    /// If this is not set, the source will be compiled, but the result will not be written anywhere.
+    #[arg(short, long)]
+    output_path: Option<PathBuf>,
+
+    /// The relative path to the file to read.
+    file_path: PathBuf,
+}
+
 fn main() -> ExitCode {
-    let mut arguments = env::args();
+    let args = Args::parse();
 
-    let program_name = arguments.next().unwrap_or("petal".into());
-
-    let Some(path) = arguments.next() else {
-        eprintln!("usage: {program_name} <path> [-o <output>] [--dump-ast] [--dump-ir] [--dump-tokens]");
-        return ExitCode::FAILURE;
-    };
-
-    let mut dump_tokens = false;
-    let mut dump_ast = false;
-    let mut dump_ir = false;
-    let mut no_emit = false;
-    let mut output_path = None;
-
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--dump-tokens" => dump_tokens = true,
-            "--dump-ast" => dump_ast = true,
-            "--dump-ir" => dump_ir = true,
-            "--no-emit" => no_emit = true,
-            "-o" => {
-                let Some(path) = arguments.next() else {
-                    eprintln!("expected a path after '-o'");
-                    return ExitCode::FAILURE;
-                };
-
-                output_path = Some(PathBuf::from(path));
-            }
-            _ => {
-                eprintln!("unknown argument: '{argument}'");
-                return ExitCode::FAILURE;
-            }
-        }
-    }
-
-    let source = fs::read_to_string(&path).expect("failed to read source file");
+    let source = fs::read_to_string(&args.file_path).expect("failed to read source file");
     let tokens = petal_lexer::tokenize(&source);
 
-    if dump_tokens {
+    if args.dump_tokens {
         for token in tokens {
             println!(
                 "{:<23} {:>6}..{:<6} {:?}",
@@ -66,65 +59,46 @@ fn main() -> ExitCode {
 
     let parse_result = petal_ast::parse(&source, tokens);
 
-    if dump_ast {
+    if args.dump_ast {
         for definition in &parse_result.definitions {
             println!("{definition:#?}");
         }
     }
 
-    print_diagnostics(&path, &parse_result.diagnostics);
+    print_diagnostics(&args.file_path, &parse_result.diagnostics);
     if !parse_result.can_continue() {
         return ExitCode::FAILURE;
     }
 
     let check_result = petal_typecheck::check(&parse_result);
 
-    print_diagnostics(&path, &check_result.diagnostics);
+    print_diagnostics(&args.file_path, &check_result.diagnostics);
     if !check_result.can_continue() {
         return ExitCode::FAILURE;
     }
 
-    let object = codegen(&check_result, &parse_result.definitions, dump_ir);
+    let object = codegen(&check_result, &parse_result.definitions, args.dump_ir);
 
-    let source_path = PathBuf::from(path);
-    let binary_file_name = output_path.unwrap_or_else(|| source_path.with_extension(""));
-
-    if no_emit {
-        eprintln!("Not emitting an object file or an executable as `--no-emit` was passed");
-    } else {
-        // Without an extension on the source file, the default output path would overwrite the source file.
-        if binary_file_name == source_path {
-            eprintln!(
-                "refusing to overwrite source file '{}', pass '-o <output>' to choose an output path",
-                source_path.display()
-            );
-            return ExitCode::FAILURE;
-        }
-
-        let mut object_file_name = binary_file_name.clone().into_os_string();
-        object_file_name.push(".o");
-        let object_file_name = PathBuf::from(object_file_name);
-
-        fs::write(&object_file_name, object).expect("failed to write object file");
+    if let Some(output_path) = args.output_path {
+        let mut object_file = NamedTempFile::new().expect("failed to create temporary file for object");
+        object_file.write_all(&object).expect("failed to write object file");
 
         let link_status = Command::new("cc")
-            .arg(&object_file_name)
+            .arg(object_file.path())
             .arg("-o")
-            .arg(&binary_file_name)
+            .arg(&output_path)
             .status()
             .expect("failed to spawn cc to link object");
 
         if !link_status.success() {
-            eprintln!("failed to link {}", object_file_name.display());
+            eprintln!("failed to link {}", object_file.path().display());
             return ExitCode::FAILURE;
         }
 
-        let _ = fs::remove_file(object_file_name);
-
         println!(
             "Compiled source file '{}' to executable '{}'",
-            source_path.display(),
-            binary_file_name.display()
+            args.file_path.display(),
+            output_path.display()
         );
     }
 
