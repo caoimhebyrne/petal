@@ -37,12 +37,7 @@ impl Parser<'_, '_> {
 
             self.expect(TokenKind::Colon)?;
 
-            // todo(parser): parse_type_expression
-            let type_name_token = self.expect(TokenKind::Identifier)?;
-            let r#type = TypeExpression {
-                name: type_name_token.span.slice(self.source).to_string(),
-                span: type_name_token.span,
-            };
+            let r#type = self.parse_type_expression()?;
 
             parameters.push(FunctionParameter {
                 name: parameter_name.to_string(),

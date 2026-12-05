@@ -2,7 +2,7 @@ use petal_diagnostic::Diagnostic;
 use petal_lexer::{Token, TokenKind};
 use petal_span::Span;
 
-use crate::{Expression, ExpressionId, ExpressionKind, FunctionId, Statement, StatementKind};
+use crate::{Expression, ExpressionId, ExpressionKind, FunctionId, Statement, StatementKind, TypeExpression};
 
 mod definition;
 mod expression;
@@ -114,5 +114,16 @@ impl Parser<'_, '_> {
     fn error<T>(&mut self, span: Span, message: impl Into<String>) -> Option<T> {
         self.diagnostics.push(Diagnostic::error(span, message));
         None
+    }
+}
+
+impl Parser<'_, '_> {
+    fn parse_type_expression(&mut self) -> Option<TypeExpression> {
+        let type_name_token = self.expect(TokenKind::Identifier)?;
+
+        Some(TypeExpression {
+            name: type_name_token.span.slice(self.source).to_string(),
+            span: type_name_token.span,
+        })
     }
 }

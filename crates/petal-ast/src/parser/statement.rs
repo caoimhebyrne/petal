@@ -1,6 +1,6 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
-use crate::{Statement, StatementKind, TypeExpression, VariableDeclarationStatement, parser::Parser};
+use crate::{Statement, StatementKind, VariableDeclarationStatement, parser::Parser};
 
 impl Parser<'_, '_> {
     /// Parse a statement at the parser's current position.
@@ -40,12 +40,7 @@ impl Parser<'_, '_> {
 
         self.expect(TokenKind::Colon)?;
 
-        // todo(parser): parse_type_expression
-        let type_name_token = self.expect(TokenKind::Identifier)?;
-        let r#type = TypeExpression {
-            name: type_name_token.span.slice(self.source).to_string(),
-            span: type_name_token.span,
-        };
+        let r#type = self.parse_type_expression()?;
 
         self.expect(TokenKind::Equals);
 
