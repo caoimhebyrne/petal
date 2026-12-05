@@ -3,7 +3,10 @@ mod r#type;
 
 use std::collections::HashMap;
 
-use petal_ast::{Block, Definition, Expression, ExpressionId, FunctionId, ParseResult, Statement, TypeExpression};
+use petal_ast::{
+    Block, Definition, Expression, ExpressionId, ExpressionKind, FunctionId, ParseResult, Statement, StatementKind,
+    TypeExpression,
+};
 use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
 pub use signature::*;
 pub use r#type::*;
@@ -103,9 +106,9 @@ impl Typechecker {
 
     /// Return whether the provided statement always returns from the function it is in.
     fn always_returns(statement: &Statement) -> bool {
-        match statement {
-            Statement::Return(_) => true,
-            Statement::VariableDeclaration(_) => false,
+        match statement.kind {
+            StatementKind::Return(_) => true,
+            StatementKind::VariableDeclaration(_) => false,
         }
     }
 
@@ -129,16 +132,16 @@ impl Typechecker {
 
     /// Checks the types involved in the provided statement.
     fn check_statement(&mut self, statement: &Statement) {
-        match statement {
-            Statement::Return(r#return) => {
+        match &statement.kind {
+            StatementKind::Return(value) => {
                 let signature = self
                     .signature
                     .clone() // fixme(clone): hate this
                     .expect("return statement outside of function definition");
 
-                let (value_type, span) = match r#return.value.as_ref() {
-                    Some(value) => (self.check_expression(value, signature.return_type), value.span()),
-                    None => (self.result.types.void(), statement.span()),
+                let (value_type, span) = match value.as_ref() {
+                    Some(value) => (self.check_expression(value, signature.return_type), statement.span),
+                    None => (self.result.types.void(), statement.span),
                 };
 
                 if !self.types_match(value_type, signature.return_type) {
@@ -153,14 +156,14 @@ impl Typechecker {
                 }
             }
 
-            Statement::VariableDeclaration(variable_declaration) => {
+            StatementKind::VariableDeclaration(variable_declaration) => {
                 // the type of the value must match the variable's type
                 let variable_type = self.resolve(&variable_declaration.r#type);
                 let value_type = self.check_expression(&variable_declaration.value, variable_type);
 
                 if variable_type != value_type {
                     self.result.diagnostics.push(Diagnostic::error(
-                        variable_declaration.span,
+                        statement.span,
                         format!(
                             "value type '{}' does not match variable's type of '{}'",
                             self.result.types.get(value_type),
@@ -177,20 +180,20 @@ impl Typechecker {
 
     /// Checks the types involved in the provided expression.
     fn check_expression(&mut self, expression: &Expression, expected_type: TypeId) -> TypeId {
-        let type_id = match expression {
-            Expression::IntegerLiteral { .. } => match self.result.types.get(expected_type) {
+        let type_id = match &expression.kind {
+            ExpressionKind::IntegerLiteral(_) => match self.result.types.get(expected_type) {
                 // todo(type): make sure the literal value can actually fit within the expected type's bits
                 TypeKind::Integer(_) => expected_type,
                 // todo(type): infer the size of the integer based on its value.
                 _ => self.result.types.intern(TypeKind::Integer(32)),
             },
 
-            Expression::IdentifierReference { value, span, .. } => {
+            ExpressionKind::IdentifierReference(value) => {
                 if let Some(variable_type) = self.scope.as_ref().and_then(|it| it.get_variable_type(value)) {
                     *variable_type
                 } else {
                     self.result.diagnostics.push(Diagnostic::error(
-                        *span,
+                        expression.span,
                         format!("variable named '{value}' does not exist"),
                     ));
 
@@ -198,7 +201,7 @@ impl Typechecker {
                 }
             }
 
-            Expression::FunctionCall(function_call) => {
+            ExpressionKind::FunctionCall(function_call) => {
                 // fixme(clone): this is ugly
                 let maybe_signature = self
                     .result
@@ -210,20 +213,19 @@ impl Typechecker {
 
                 let Some(signature) = maybe_signature else {
                     self.result.diagnostics.push(Diagnostic::error(
-                        function_call.span,
+                        expression.span,
                         format!("function named '{}' does not exist", function_call.name),
                     ));
 
                     return self.result.types.invalid();
                 };
 
-                self.result
-                    .set_function_call_id(function_call.id, signature.function_id);
+                self.result.set_function_call_id(expression.id, signature.function_id);
 
                 // the function call's arguments must match the parameters of the function 1-1.
                 if function_call.arguments.len() != signature.parameters.len() {
                     self.result.diagnostics.push(Diagnostic::error(
-                        function_call.span,
+                        expression.span,
                         format!(
                             "function named '{}' has {} parameter(s), but {} argument(s) were passed",
                             signature.name,
@@ -246,7 +248,7 @@ impl Typechecker {
                     //       on its own? but then our error messages aren't as explicit...
                     if !self.types_match(argument_type, parameter.r#type) {
                         self.result.diagnostics.push(Diagnostic::error(
-                            argument.span(),
+                            argument.span,
                             format!(
                                 "parameter's type is '{}', but argument has type of '{}'",
                                 self.result.types.get(parameter.r#type),
@@ -260,7 +262,7 @@ impl Typechecker {
             }
         };
 
-        self.result.set_expression_type(expression.id(), type_id);
+        self.result.set_expression_type(expression.id, type_id);
         type_id
     }
 }

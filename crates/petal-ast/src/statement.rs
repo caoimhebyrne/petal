@@ -2,31 +2,16 @@ use petal_span::Span;
 
 use crate::{Expression, TypeExpression};
 
-/// A statement.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Statement {
-    Return(ReturnStatement),
-    VariableDeclaration(VariableDeclarationStatement),
-}
-
-impl Statement {
-    /// Return the [`Span`] that this statement covers.
-    pub fn span(&self) -> Span {
-        match self {
-            Statement::Return(return_statement) => return_statement.span,
-            Statement::VariableDeclaration(variable_declaration_statement) => variable_declaration_statement.span,
-        }
-    }
-}
-
-/// Returns a value from a block.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReturnStatement {
-    /// The value being returned.
-    pub value: Option<Expression>,
-
-    /// The [`Span`] within the source code that this [`ReturnStatement`] was at.
+pub struct Statement {
+    pub kind: StatementKind,
     pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StatementKind {
+    Return(Option<Expression>),
+    VariableDeclaration(VariableDeclarationStatement),
 }
 
 /// Declares a variable with an initial value within a block.
@@ -40,9 +25,6 @@ pub struct VariableDeclarationStatement {
 
     /// The initial value being assigned to the variable.
     pub value: Expression,
-
-    /// The [`Span`] that the variable declaration covers.
-    pub span: Span,
 }
 
 /// A block of [`Statement`]s.

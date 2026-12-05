@@ -2,7 +2,7 @@ use petal_diagnostic::Diagnostic;
 use petal_lexer::{Token, TokenKind};
 use petal_span::Span;
 
-use crate::{ExpressionId, FunctionId};
+use crate::{Expression, ExpressionId, ExpressionKind, FunctionId, Statement, StatementKind};
 
 mod definition;
 mod expression;
@@ -36,14 +36,26 @@ impl<'a, 'd> Parser<'a, 'd> {
         }
     }
 
-    /// Allocates a new expression ID.
     fn create_expr_id(&mut self) -> ExpressionId {
         let id = ExpressionId(self.expression_id);
         self.expression_id += 1;
         id
     }
 
-    /// Allocates a new function ID.
+    fn make_expr(&mut self, kind: ExpressionKind, span: Span) -> Expression {
+        Expression {
+            id: self.create_expr_id(),
+            kind,
+            span,
+        }
+    }
+
+    // doesn't do much else, unlike the expression variant, but maybe we will have stmt ids in the future?
+    #[allow(clippy::unused_self)]
+    fn make_stmt(&mut self, kind: StatementKind, span: Span) -> Statement {
+        Statement { kind, span }
+    }
+
     fn create_func_id(&mut self) -> FunctionId {
         let id = FunctionId(self.function_id);
         self.function_id += 1;

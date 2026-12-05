@@ -1,6 +1,6 @@
 use petal_lexer::{Token, TokenKind};
 
-use crate::{Expression, FunctionCall, parser::Parser};
+use crate::{Expression, ExpressionKind, FunctionCall, parser::Parser};
 
 impl Parser<'_, '_> {
     /// Parse an expression at the parser's current position.
@@ -17,11 +17,7 @@ impl Parser<'_, '_> {
                     self.parse_function_call(token)
                 } else {
                     let identifier = token.span.slice(self.source);
-                    Some(Expression::IdentifierReference {
-                        id: self.create_expr_id(),
-                        value: identifier.to_string(),
-                        span: token.span,
-                    })
+                    Some(self.make_expr(ExpressionKind::IdentifierReference(identifier.to_string()), token.span))
                 }
             }
 
@@ -49,11 +45,7 @@ impl Parser<'_, '_> {
             return self.error(token.span, "number literal '{string}' could not be parsed into an i64");
         };
 
-        Some(Expression::IntegerLiteral {
-            id: self.create_expr_id(),
-            value: int,
-            span: token.span,
-        })
+        Some(self.make_expr(ExpressionKind::IntegerLiteral(int), token.span))
     }
 
     /// Parse a function call expression at the parser's current position.
@@ -79,11 +71,12 @@ impl Parser<'_, '_> {
 
         let span = identifier_token.span.until(close_paren_token.span);
 
-        Some(Expression::FunctionCall(FunctionCall {
-            id: self.create_expr_id(),
-            name: identifier.to_string(),
-            arguments,
+        Some(self.make_expr(
+            ExpressionKind::FunctionCall(FunctionCall {
+                name: identifier.to_string(),
+                arguments,
+            }),
             span,
-        }))
+        ))
     }
 }
