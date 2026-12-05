@@ -126,4 +126,29 @@ impl Parser<'_, '_> {
             span: type_name_token.span,
         })
     }
+
+    fn parse_delimited<T>(
+        &mut self,
+        open: TokenKind,
+        close: TokenKind,
+        separator: Option<TokenKind>,
+        mut item_fn: impl FnMut(&mut Self) -> Option<T>,
+    ) -> Option<(Vec<T>, Span)> {
+        let open_token = self.expect(open)?;
+
+        let mut items = Vec::new();
+        while !self.is(close) {
+            items.push(item_fn(self)?);
+
+            if let Some(separator) = separator
+                && self.eat(separator).is_none()
+            {
+                break;
+            }
+        }
+
+        let close_token = self.expect(close)?;
+
+        Some((items, open_token.span.until(close_token.span)))
+    }
 }

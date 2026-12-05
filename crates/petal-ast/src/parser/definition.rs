@@ -1,6 +1,6 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
-use crate::{Block, Definition, FunctionDefinition, FunctionParameter, Statement, TypeExpression, parser::Parser};
+use crate::{Block, Definition, FunctionDefinition, FunctionParameter, TypeExpression, parser::Parser};
 
 impl Parser<'_, '_> {
     /// Return the definition at the parser's current position, advancing its cursor.
@@ -22,34 +22,24 @@ impl Parser<'_, '_> {
         // Then, there must be the name of the function.
         let name_token = self.expect(TokenKind::Identifier)?;
 
-        // Then, there must be an opening parenthesis, followed by a closing parenthesis
-        self.expect(TokenKind::OpenParen)?;
+        let (parameters, _) = self.parse_delimited(
+            TokenKind::OpenParen,
+            TokenKind::CloseParen,
+            Some(TokenKind::Comma),
+            |it| {
+                let parameter_name_token = it.expect(TokenKind::Identifier)?;
+                let parameter_name = parameter_name_token.span.slice(it.source);
 
-        let mut parameters: Vec<FunctionParameter> = Vec::new();
+                it.expect(TokenKind::Colon)?;
 
-        loop {
-            if self.eat(TokenKind::CloseParen).is_some() {
-                break;
-            }
+                let r#type = it.parse_type_expression()?;
 
-            let parameter_name_token = self.expect(TokenKind::Identifier)?;
-            let parameter_name = parameter_name_token.span.slice(self.source);
-
-            self.expect(TokenKind::Colon)?;
-
-            let r#type = self.parse_type_expression()?;
-
-            parameters.push(FunctionParameter {
-                name: parameter_name.to_string(),
-                r#type,
-            });
-
-            // If there's no comma after an argument, then the argument list must end here.
-            if self.eat(TokenKind::Comma).is_none() {
-                self.expect(TokenKind::CloseParen)?;
-                break;
-            }
-        }
+                Some(FunctionParameter {
+                    name: parameter_name.to_string(),
+                    r#type,
+                })
+            },
+        )?;
 
         // There may be an arrow, which indicates that a return type is being specified.
         let return_type = if self.eat(TokenKind::Arrow).is_some() {
@@ -79,21 +69,9 @@ impl Parser<'_, '_> {
 
     /// Parse a block at the parser's current position.
     fn parse_block(&mut self) -> Option<Block> {
-        // The block must start with an opening brace.
-        let open_brace = self.expect(TokenKind::OpenBrace)?;
+        let (statements, span) =
+            self.parse_delimited(TokenKind::OpenBrace, TokenKind::CloseBrace, None, Self::parse_statement)?;
 
-        let mut statements: Vec<Statement> = Vec::new();
-
-        while !self.is(TokenKind::CloseBrace) {
-            statements.push(self.parse_statement()?);
-        }
-
-        // And end with a closing brace.
-        let close_brace = self.expect(TokenKind::CloseBrace)?;
-
-        Some(Block {
-            statements,
-            span: open_brace.span.until(close_brace.span),
-        })
+        Some(Block { statements, span })
     }
 }

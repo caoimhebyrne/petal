@@ -52,31 +52,19 @@ impl Parser<'_, '_> {
     fn parse_function_call(&mut self, identifier_token: Token) -> Option<Expression> {
         let identifier = identifier_token.span.slice(self.source);
 
-        self.expect(TokenKind::OpenParen)?;
-
-        let mut arguments: Vec<Expression> = Vec::new();
-
-        let close_paren_token = loop {
-            if let Some(token) = self.eat(TokenKind::CloseParen) {
-                break token;
-            }
-
-            arguments.push(self.parse_expression()?);
-
-            // If there's no comma after an argument, then the argument list must end here.
-            if self.eat(TokenKind::Comma).is_none() {
-                break self.expect(TokenKind::CloseParen)?;
-            }
-        };
-
-        let span = identifier_token.span.until(close_paren_token.span);
+        let (arguments, span) = self.parse_delimited(
+            TokenKind::OpenParen,
+            TokenKind::CloseParen,
+            Some(TokenKind::Comma),
+            Self::parse_expression,
+        )?;
 
         Some(self.make_expr(
             ExpressionKind::FunctionCall(FunctionCall {
                 name: identifier.to_string(),
                 arguments,
             }),
-            span,
+            identifier_token.span.until(span),
         ))
     }
 }
