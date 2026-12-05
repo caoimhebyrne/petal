@@ -190,6 +190,8 @@ impl Typechecker {
                     return self.result.types.invalid();
                 };
 
+                // todo(type): check that the function parameters match the arguments that we are passing
+
                 self.result.set_function_call_id(function_call.id, function_id);
                 return_type
             }

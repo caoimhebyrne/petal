@@ -1,5 +1,12 @@
 # `petal`
 
+## Roadmap
+
+- [x] Function calls
+- [ ] Variable declartions
+- [ ] Binary operations
+- [ ] All signed and unsigned integer types
+
 ## License
 
 This project is licensed under the MIT license, see the [LICENSE](./LICENSE) file for more information.
