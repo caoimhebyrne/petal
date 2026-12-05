@@ -24,11 +24,11 @@ impl FunctionCodegen<'_> {
         // todo(codegen): we should be getting the type of the variable declaration, not of its value. at the moment,
         // they match, but in the future i can see that becoming problemetic.
         let expression_id = self.check_result.type_of(statement.value.id());
-
         let r#type = Codegen::type_of(self.check_result, expression_id);
-        let variable = self.builder.declare_var(r#type);
 
+        let variable = self.builder.declare_var(r#type);
         let value = self.visit_expression(&statement.value);
+
         self.builder.def_var(variable, value);
     }
 }
