@@ -4,7 +4,7 @@ use crate::{Block, Definition, FunctionDefinition, FunctionParameter, Statement,
 
 impl Parser<'_, '_> {
     /// Return the definition at the parser's current position, advancing its cursor.
-    pub(super) fn parse_definition(&mut self) -> Option<Definition> {
+    pub fn parse_definition(&mut self) -> Option<Definition> {
         // we peek at the current token to see if there's anything left to parse. if we've reached the end of the file,
         // then we can just return up.
         let _ = self.nth(0)?;

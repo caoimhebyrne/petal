@@ -1,14 +1,14 @@
-use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
+use petal_diagnostic::Diagnostic;
 use petal_lexer::{Token, TokenKind};
 use petal_span::Span;
 
-use crate::{Definition, ExpressionId, FunctionId};
+use crate::{ExpressionId, FunctionId};
 
 mod definition;
 mod expression;
 mod statement;
 
-struct Parser<'a, 'd> {
+pub(super) struct Parser<'a, 'd> {
     source: &'a str,
     tokens: Vec<Token>,
     cursor: usize,
@@ -17,10 +17,10 @@ struct Parser<'a, 'd> {
     diagnostics: &'d mut Vec<Diagnostic>,
 
     /// The ID of the next expression that is going to be allocated by the parser.
-    expression_id: u32,
+    pub expression_id: u32,
 
     /// The ID of the next function that is going to be allocated by the parser.
-    function_id: u32,
+    pub function_id: u32,
 }
 
 impl<'a, 'd> Parser<'a, 'd> {
@@ -103,43 +103,4 @@ impl Parser<'_, '_> {
         self.diagnostics.push(Diagnostic::error(span, message));
         None
     }
-}
-
-/// The result of calling [`parse`].
-#[derive(Default)]
-pub struct ParseResult {
-    /// The definitions parsed from the source.
-    pub definitions: Vec<Definition>,
-
-    /// The diagnostics produced while parsing the source.
-    pub diagnostics: Vec<Diagnostic>,
-
-    /// The number of expressions that the parser allocated.
-    pub expression_count: u32,
-
-    /// The number of functions that the parser created.
-    pub function_count: u32,
-}
-
-impl ParseResult {
-    /// Return whether the parsing can continue (i.e. whether there are any error diagnostics in the result).
-    pub fn can_continue(&self) -> bool {
-        self.diagnostics
-            .iter()
-            .all(|it| it.severity != DiagnosticSeverity::Error)
-    }
-}
-
-/// Parse definitions from the provided [`Iterator`] of [`Token`]s.
-pub fn parse(source: &str, tokens: Vec<Token>) -> ParseResult {
-    let mut result = ParseResult::default();
-
-    let mut parser = Parser::new(source, tokens, &mut result.diagnostics);
-    while let Some(definition) = parser.parse_definition() {
-        result.definitions.push(definition);
-    }
-
-    result.expression_count = parser.expression_id;
-    result.function_count = parser.function_id;
-    result
 }
