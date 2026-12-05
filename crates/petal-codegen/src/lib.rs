@@ -76,14 +76,14 @@ impl Codegen<'_> {
                 let mut parameters: Vec<Type> = Vec::with_capacity(function_signature.parameters.len());
 
                 for parameter in &function_signature.parameters {
-                    let r#type = self.type_of(parameter.r#type);
+                    let r#type = Self::type_of(self.check_result, parameter.r#type);
                     self.context.func.signature.params.push(AbiParam::new(r#type));
                     parameters.push(r#type);
                 }
 
                 // for non-void types, we can push the return type to the signature
                 if function_signature.return_type != self.check_result.types.void() {
-                    let return_type = self.type_of(function_signature.return_type);
+                    let return_type = Self::type_of(self.check_result, function_signature.return_type);
                     self.context.func.signature.returns.push(AbiParam::new(return_type));
                 }
 
@@ -123,8 +123,8 @@ impl Codegen<'_> {
 
 impl Codegen<'_> {
     /// Converts a Petal type into a Cranelift type.
-    pub fn type_of(&mut self, id: TypeId) -> Type {
-        match self.check_result.types.get(id) {
+    pub fn type_of(check_result: &TypecheckerResult, id: TypeId) -> Type {
+        match check_result.types.get(id) {
             TypeKind::Integer(bits) => Type::int(*bits).expect("failed to create int type"),
             TypeKind::Void => panic!("unexpected void type"),
             TypeKind::Invalid => panic!("unexpected invalid type"),

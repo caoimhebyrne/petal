@@ -105,6 +105,7 @@ impl Typechecker {
     fn always_returns(statement: &Statement) -> bool {
         match statement {
             Statement::Return(_) => true,
+            Statement::VariableDeclaration(_) => false,
         }
     }
 
@@ -150,6 +151,26 @@ impl Typechecker {
                         ),
                     ));
                 }
+            }
+
+            Statement::VariableDeclaration(variable_declaration) => {
+                // the type of the value must match the variable's type
+                let variable_type = self.resolve(&variable_declaration.r#type);
+                let value_type = self.check_expression(&variable_declaration.value, variable_type);
+
+                if variable_type != value_type {
+                    self.result.diagnostics.push(Diagnostic::error(
+                        variable_declaration.span,
+                        format!(
+                            "value type '{}' does not match variable's type of '{}'",
+                            self.result.types.get(value_type),
+                            self.result.types.get(variable_type),
+                        ),
+                    ));
+                }
+
+                let scope = self.scope.as_mut().expect("variable declaration outside of a scope?");
+                scope.declare_variable(variable_declaration.name.clone(), variable_type);
             }
         }
     }

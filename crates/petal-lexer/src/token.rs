@@ -35,6 +35,7 @@ pub enum TokenKind {
     Comma,
     Hyphen,
     Slash,
+    Equals,
 
     Arrow,
 

@@ -210,7 +210,21 @@ impl Parser<'_, '_> {
 impl Parser<'_, '_> {
     /// Parse a statement at the parser's current position.
     fn next_statement(&mut self) -> Option<Statement> {
-        let statement = self.next_return_statement().map(Statement::Return)?;
+        let token = self.cursor.peek()?;
+
+        let statement = if token.kind == TokenKind::Identifier {
+            match token.span.slice(self.source) {
+                "return" => self.next_return_statement().map(Statement::Return)?,
+                _ => self.next_variable_declaration().map(Statement::VariableDeclaration)?,
+            }
+        } else {
+            self.diagnostics.push(Diagnostic::error(
+                token.span,
+                format!("expected a statement, but got '{token:?}'"),
+            ));
+
+            return None;
+        };
 
         self.expect(TokenKind::Semicolon)?;
 
@@ -244,6 +258,33 @@ impl Parser<'_, '_> {
 
         Some(ReturnStatement {
             value: Some(value),
+            span,
+        })
+    }
+
+    /// Parse a variable declaration statement at the parser's current position.
+    fn next_variable_declaration(&mut self) -> Option<VariableDeclarationStatement> {
+        let identifier_token = self.expect(TokenKind::Identifier)?;
+        let name = identifier_token.span.slice(self.source);
+
+        self.expect(TokenKind::Colon)?;
+
+        // todo(parser): parse_type_expression
+        let type_name_token = self.expect(TokenKind::Identifier)?;
+        let r#type = TypeExpression {
+            name: type_name_token.span.slice(self.source).to_string(),
+            span: type_name_token.span,
+        };
+
+        self.expect(TokenKind::Equals);
+
+        let value = self.parse_expression()?;
+        let span = identifier_token.span.until(value.span());
+
+        Some(VariableDeclarationStatement {
+            name: name.to_string(),
+            r#type,
+            value,
             span,
         })
     }

@@ -3,7 +3,7 @@
 ## Roadmap
 
 - [x] Function calls
-- [ ] Variable declartions
+- [x] Variable declartions
 - [ ] Binary operations
 - [ ] All signed and unsigned integer types
 

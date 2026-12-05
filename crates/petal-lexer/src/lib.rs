@@ -46,6 +46,7 @@ impl<'a> Lexer<'a> {
             ':' => TokenKind::Colon,
             ';' => TokenKind::Semicolon,
             ',' => TokenKind::Comma,
+            '=' => TokenKind::Equals,
 
             '-' => {
                 if self.cursor.consume_if(|it| it == '>').is_some() {
