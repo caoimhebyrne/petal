@@ -130,15 +130,15 @@ impl Typechecker {
     fn check_statement(&mut self, statement: &Statement) {
         match statement {
             Statement::Return(r#return) => {
-                let (value_type, span) = match r#return.value.as_ref() {
-                    Some(value) => (self.check_expression(value), value.span()),
-                    None => (self.result.types.void(), statement.span()),
-                };
-
                 let signature = self
                     .signature
-                    .as_ref()
+                    .clone() // fixme(clone): hate this
                     .expect("return statement outside of function definition");
+
+                let (value_type, span) = match r#return.value.as_ref() {
+                    Some(value) => (self.check_expression(value, signature.return_type), value.span()),
+                    None => (self.result.types.void(), statement.span()),
+                };
 
                 if !self.types_match(value_type, signature.return_type) {
                     self.result.diagnostics.push(Diagnostic::error(
@@ -155,10 +155,14 @@ impl Typechecker {
     }
 
     /// Checks the types involved in the provided expression.
-    fn check_expression(&mut self, expression: &Expression) -> TypeId {
+    fn check_expression(&mut self, expression: &Expression, expected_type: TypeId) -> TypeId {
         let type_id = match expression {
-            // todo: infer the size of the integer based on its value.
-            Expression::IntegerLiteral { .. } => self.result.types.intern(TypeKind::Integer(32)),
+            Expression::IntegerLiteral { .. } => match self.result.types.get(expected_type) {
+                // todo(type): make sure the literal value can actually fit within the expected type's bits
+                TypeKind::Integer(_) => expected_type,
+                // todo(type): infer the size of the integer based on its value.
+                _ => self.result.types.intern(TypeKind::Integer(32)),
+            },
 
             Expression::IdentifierReference { value, span, .. } => {
                 if let Some(variable_type) = self.scope.as_ref().and_then(|it| it.get_variable_type(value)) {
@@ -174,7 +178,7 @@ impl Typechecker {
             }
 
             Expression::FunctionCall(function_call) => {
-                // fixme: this is ugly
+                // fixme(clone): this is ugly
                 let maybe_signature = self
                     .result
                     .function_signatures
@@ -215,7 +219,7 @@ impl Typechecker {
                 // we now know that they at least have the same amount, so we just need to check that their types match
                 for (index, parameter) in signature.parameters.iter().enumerate() {
                     let argument = &function_call.arguments[index];
-                    let argument_type = self.check_expression(argument);
+                    let argument_type = self.check_expression(argument, parameter.r#type);
 
                     // todo: maybe types_match should be more like assert_types_match, and it'll emit the diagnostic
                     //       on its own? but then our error messages aren't as explicit...
