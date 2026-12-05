@@ -58,6 +58,35 @@ impl Span {
     pub const fn end(self) -> u32 {
         self.end
     }
+
+    /// Returns the line number and column that this span points to within the provided `string`. The line and column
+    /// values are 0-indexed.
+    ///
+    /// If the span is out of the bounds of the provided `string`, then `None` will be returned.
+    pub fn line_and_column(self, string: &str) -> Option<(u32, u32)> {
+        // if the start of the span is out of the range, then the span does not represent a slice of this string
+        if self.start as usize > string.len() {
+            return None;
+        }
+
+        let mut line: u32 = 0;
+        let mut column: u32 = 0;
+
+        for (index, character) in string.chars().enumerate() {
+            if self.start as usize == index {
+                break;
+            }
+
+            if character == '\n' {
+                line += 1;
+                column = 0;
+            } else {
+                column += 1;
+            }
+        }
+
+        Some((line, column))
+    }
 }
 
 #[cfg(test)]

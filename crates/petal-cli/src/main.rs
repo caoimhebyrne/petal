@@ -65,14 +65,14 @@ fn main() -> ExitCode {
         }
     }
 
-    print_diagnostics(&args.file_path, &parse_result.diagnostics);
+    print_diagnostics(&source, &args.file_path, &parse_result.diagnostics);
     if !parse_result.can_continue() {
         return ExitCode::FAILURE;
     }
 
     let check_result = petal_typecheck::check(&parse_result);
 
-    print_diagnostics(&args.file_path, &check_result.diagnostics);
+    print_diagnostics(&source, &args.file_path, &check_result.diagnostics);
     if !check_result.can_continue() {
         return ExitCode::FAILURE;
     }

@@ -1,4 +1,4 @@
-func magic_function(value: i32) -> i32 {
+func magic_function(value: i8) -> i32 {
     return value;
 }
 
