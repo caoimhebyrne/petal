@@ -1,22 +1,23 @@
 use cranelift::{
-    codegen::{
-        entity::EntityRef,
-        ir::{InstBuilder, Value, types},
-    },
-    frontend::Variable,
+    codegen::ir::{InstBuilder, Value},
     module::Module,
 };
 use petal_ast::{Expression, ExpressionKind};
 
-use crate::function::FunctionCodegen;
+use crate::{Codegen, function::FunctionCodegen};
 
 impl FunctionCodegen<'_> {
     pub(crate) fn visit_expression(&mut self, expression: &Expression) -> Value {
         match &expression.kind {
-            ExpressionKind::IntegerLiteral(value) => self.builder.ins().iconst(types::I32, *value),
+            ExpressionKind::IntegerLiteral(value) => {
+                let r#type = Codegen::type_of(self.check_result, self.check_result.type_of(expression.id));
+                self.builder.ins().iconst(r#type, *value)
+            }
 
-            // fixme
-            ExpressionKind::IdentifierReference(_) => self.builder.use_var(Variable::new(0)),
+            ExpressionKind::IdentifierReference(_) => {
+                let local_id = self.check_result.identifier_local_id_of(expression.id);
+                self.builder.use_var(self.locals[&local_id])
+            }
 
             ExpressionKind::FunctionCall(function_call) => {
                 let function_id = self.check_result.function_id_of(expression.id);

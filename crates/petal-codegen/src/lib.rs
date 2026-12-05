@@ -91,11 +91,11 @@ impl Codegen<'_> {
                     builder: FunctionBuilder::new(&mut self.context.func, &mut self.builder_context),
                     check_result: self.check_result,
                     func_ids: &self.func_ids,
-                    parameters,
+                    locals: HashMap::new(),
                     module: &mut self.module,
                 };
 
-                function_codegen.build(&function.body);
+                function_codegen.build(function);
 
                 let id = self
                     .module

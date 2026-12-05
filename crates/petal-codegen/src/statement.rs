@@ -24,14 +24,13 @@ impl FunctionCodegen<'_> {
     }
 
     fn visit_variable_declaration(&mut self, variable_declaration: &VariableDeclarationStatement) {
-        // todo(codegen): we should be getting the type of the variable declaration, not of its value. at the moment,
-        // they match, but in the future i can see that becoming problemetic.
-        let expression_id = self.check_result.type_of(variable_declaration.value.id);
-        let r#type = Codegen::type_of(self.check_result, expression_id);
+        let type_id = self.check_result.local_type_of(variable_declaration.local_id);
+        let r#type = Codegen::type_of(self.check_result, type_id);
 
-        let variable = self.builder.declare_var(r#type);
         let value = self.visit_expression(&variable_declaration.value);
-
+        let variable = self.builder.declare_var(r#type);
         self.builder.def_var(variable, value);
+
+        self.locals.insert(variable_declaration.local_id, variable);
     }
 }

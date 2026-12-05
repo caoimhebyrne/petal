@@ -46,9 +46,11 @@ impl Parser<'_, '_> {
 
         let value = self.parse_expression()?;
         let span = identifier_token.span.until(value.span);
+        let local_id = self.create_local_id();
 
         Some(self.make_stmt(
             StatementKind::VariableDeclaration(VariableDeclarationStatement {
+                local_id,
                 name: name.to_string(),
                 r#type,
                 value,

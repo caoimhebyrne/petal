@@ -35,6 +35,7 @@ impl Parser<'_, '_> {
                 let r#type = it.parse_type_expression()?;
 
                 Some(FunctionParameter {
+                    local_id: it.create_local_id(),
                     name: parameter_name.to_string(),
                     r#type,
                 })

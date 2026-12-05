@@ -1,6 +1,6 @@
 use petal_span::Span;
 
-use crate::{TypeExpression, statement::Block};
+use crate::{LocalId, TypeExpression, statement::Block};
 
 /// The different kinds of top-level definitions in the language.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +41,9 @@ pub struct FunctionDefinition {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionParameter {
+    /// The ID of the local being declared.
+    pub local_id: LocalId,
+
     /// The name of the parameter.
     pub name: String,
 

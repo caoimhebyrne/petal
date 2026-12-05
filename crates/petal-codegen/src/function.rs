@@ -1,35 +1,42 @@
 use std::collections::HashMap;
 
 use cranelift::{
-    codegen::ir::{InstBuilder, Type},
-    frontend,
+    codegen::ir::InstBuilder,
+    frontend::{self, Variable},
     module::{FuncId, Module},
     object,
 };
-use petal_ast::{Block, FunctionId};
+use petal_ast::{FunctionDefinition, FunctionId, LocalId};
 use petal_typecheck::TypecheckerResult;
+
+use crate::Codegen;
 
 pub(crate) struct FunctionCodegen<'a> {
     pub(crate) builder: frontend::FunctionBuilder<'a>,
     pub(crate) check_result: &'a TypecheckerResult,
     pub(crate) func_ids: &'a HashMap<FunctionId, FuncId>,
-    pub(crate) parameters: Vec<Type>,
+    pub(crate) locals: HashMap<LocalId, Variable>,
     pub(crate) module: &'a mut object::ObjectModule,
 }
 
 impl FunctionCodegen<'_> {
-    pub(crate) fn build(mut self, block: &Block) {
+    pub(crate) fn build(mut self, function: &FunctionDefinition) {
         let entry_block = self.builder.create_block();
         self.builder.append_block_params_for_function_params(entry_block);
         self.builder.switch_to_block(entry_block);
 
-        for (index, parameter_type) in self.parameters.iter().enumerate() {
-            let variable = self.builder.declare_var(*parameter_type);
+        let check_result = self.check_result;
+        let signature = check_result.signature_of(function.id);
+
+        for (index, parameter) in signature.parameters.iter().enumerate() {
+            let r#type = Codegen::type_of(check_result, parameter.r#type);
+            let variable = self.builder.declare_var(r#type);
             let value = self.builder.block_params(entry_block)[index];
             self.builder.def_var(variable, value);
+            self.locals.insert(parameter.local_id, variable);
         }
 
-        for statement in &block.statements {
+        for statement in &function.body.statements {
             // Anything after a terminator (e.g. `return`) is unreachable, and cranelift does not allow instructions to
             // be added to a block that has already been terminated.
             if self.is_terminated() {

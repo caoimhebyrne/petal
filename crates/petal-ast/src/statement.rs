@@ -17,6 +17,9 @@ pub enum StatementKind {
 /// Declares a variable with an initial value within a block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VariableDeclarationStatement {
+    /// The ID of the local being declared.
+    pub local_id: LocalId,
+
     /// The name of the variable being declared.
     pub name: String,
 
@@ -35,4 +38,18 @@ pub struct Block {
 
     /// The [`Span`] that the block covers.
     pub span: Span,
+}
+
+/// A unique identifier assigned to a statement which binds a local variable.
+///
+/// IDs are allocated by the parser, starting from zero for each parse, so they can be used to index into a table
+/// sized by [`crate::ParseResult::locals_count`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LocalId(pub(crate) u32);
+
+impl LocalId {
+    /// Return the index of this ID, for use in tables indexed by [`LocalId`].
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
 }

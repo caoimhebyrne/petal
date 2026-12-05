@@ -2,7 +2,7 @@ use petal_diagnostic::Diagnostic;
 use petal_lexer::{Token, TokenKind};
 use petal_span::Span;
 
-use crate::{Expression, ExpressionId, ExpressionKind, FunctionId, Statement, StatementKind, TypeExpression};
+use crate::{Expression, ExpressionId, ExpressionKind, FunctionId, LocalId, Statement, StatementKind, TypeExpression};
 
 mod definition;
 mod expression;
@@ -21,6 +21,9 @@ pub(super) struct Parser<'a, 'd> {
 
     /// The ID of the next function that is going to be allocated by the parser.
     pub function_id: u32,
+
+    /// The ID of the next local that is going to be allocated by the parser.
+    pub local_id: u32,
 }
 
 impl<'a, 'd> Parser<'a, 'd> {
@@ -33,6 +36,7 @@ impl<'a, 'd> Parser<'a, 'd> {
             diagnostics,
             expression_id: 0,
             function_id: 0,
+            local_id: 0,
         }
     }
 
@@ -54,6 +58,12 @@ impl<'a, 'd> Parser<'a, 'd> {
     #[allow(clippy::unused_self)]
     fn make_stmt(&mut self, kind: StatementKind, span: Span) -> Statement {
         Statement { kind, span }
+    }
+
+    fn create_local_id(&mut self) -> LocalId {
+        let id = LocalId(self.local_id);
+        self.local_id += 1;
+        id
     }
 
     fn create_func_id(&mut self) -> FunctionId {

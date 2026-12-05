@@ -4,8 +4,8 @@ mod r#type;
 use std::collections::HashMap;
 
 use petal_ast::{
-    Block, Definition, Expression, ExpressionId, ExpressionKind, FunctionId, ParseResult, Statement, StatementKind,
-    TypeExpression,
+    Block, Definition, Expression, ExpressionId, ExpressionKind, FunctionId, LocalId, ParseResult, Statement,
+    StatementKind, TypeExpression,
 };
 use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
 pub use signature::*;
@@ -14,23 +14,23 @@ pub use r#type::*;
 #[derive(Default)]
 struct Scope {
     /// The variables defined in this scope (by name).
-    variables: HashMap<String, TypeId>,
+    variables: HashMap<String, LocalId>,
 }
 
 impl Scope {
     /// Declares a variable.
     /// This function will return `false` if the variable is already declared.
-    pub fn declare_variable(&mut self, name: String, type_id: TypeId) -> bool {
+    pub fn declare_variable(&mut self, name: String, local_id: LocalId) -> bool {
         if self.variables.contains_key(&name) {
             return false;
         }
 
-        self.variables.insert(name, type_id);
+        self.variables.insert(name, local_id);
         true
     }
 
     /// Returns the [`TypeId`] for the variable with the provided name.
-    pub fn get_variable_type(&self, name: &str) -> Option<&TypeId> {
+    pub fn get_variable_local_id(&self, name: &str) -> Option<&LocalId> {
         self.variables.get(name)
     }
 }
@@ -47,9 +47,9 @@ struct Typechecker {
 
 impl Typechecker {
     /// Create a new [`Typechecker`].
-    fn new(expression_count: u32, function_count: u32) -> Self {
+    fn new(expression_count: u32, function_count: u32, locals_count: u32) -> Self {
         Self {
-            result: TypecheckerResult::new(expression_count, function_count),
+            result: TypecheckerResult::new(expression_count, function_count, locals_count),
             signature: None,
             scope: None,
         }
@@ -71,14 +71,19 @@ impl Typechecker {
                     None => self.result.types.void(),
                 };
 
-                let parameters = function
+                let parameters: Vec<Parameter> = function
                     .parameters
                     .iter()
                     .map(|it| Parameter {
+                        local_id: it.local_id,
                         name: it.name.clone(),
                         r#type: self.resolve(&it.r#type),
                     })
                     .collect();
+
+                for parameter in &parameters {
+                    self.result.set_local_type_id(parameter.local_id, parameter.r#type);
+                }
 
                 let signature = Signature {
                     function_id: function.id,
@@ -118,7 +123,7 @@ impl Typechecker {
 
         // Whenever we create a scope, we must ensure that the function's parameters are available within it.
         for parameter in &self.signature.as_ref().unwrap().parameters {
-            scope.declare_variable(parameter.name.clone(), parameter.r#type);
+            scope.declare_variable(parameter.name.clone(), parameter.local_id);
         }
 
         self.scope = Some(scope);
@@ -173,7 +178,11 @@ impl Typechecker {
                 }
 
                 let scope = self.scope.as_mut().expect("variable declaration outside of a scope?");
-                scope.declare_variable(variable_declaration.name.clone(), variable_type);
+
+                scope.declare_variable(variable_declaration.name.clone(), variable_declaration.local_id);
+
+                self.result
+                    .set_local_type_id(variable_declaration.local_id, variable_type);
             }
         }
     }
@@ -189,8 +198,9 @@ impl Typechecker {
             },
 
             ExpressionKind::IdentifierReference(value) => {
-                if let Some(variable_type) = self.scope.as_ref().and_then(|it| it.get_variable_type(value)) {
-                    *variable_type
+                if let Some(local_id) = self.scope.as_ref().and_then(|it| it.get_variable_local_id(value)) {
+                    self.result.set_identifier_local_id(expression.id, *local_id);
+                    self.result.local_type_of(*local_id)
                 } else {
                     self.result.diagnostics.push(Diagnostic::error(
                         expression.span,
@@ -309,18 +319,26 @@ pub struct TypecheckerResult {
     /// Use [`TypecheckerResult::function_id_of`] to read it.
     function_call_ids: Vec<Option<FunctionId>>,
 
+    /// The ID of a local that an identifier reference is referencing, indexed by [`ExpressionId`].
+    identifier_local_ids: Vec<Option<LocalId>>,
+
+    /// The type of each local, indexed by [`LocalId`].
+    local_type_ids: Vec<Option<TypeId>>,
+
     /// The diagnostics produced while checking the source.
     pub diagnostics: Vec<Diagnostic>,
 }
 
 impl TypecheckerResult {
     /// Create a new [`TypecheckerResult`] based on the provided expression count.
-    fn new(expression_count: u32, function_count: u32) -> Self {
+    fn new(expression_count: u32, function_count: u32, locasl_count: u32) -> Self {
         Self {
             types: Types::default(),
             expression_types: vec![None; expression_count as usize],
             function_signatures: vec![None; function_count as usize],
             function_call_ids: vec![None; expression_count as usize],
+            identifier_local_ids: vec![None; expression_count as usize],
+            local_type_ids: vec![None; locasl_count as usize],
             diagnostics: Vec::new(),
         }
     }
@@ -344,6 +362,20 @@ impl TypecheckerResult {
         let slot = &mut self.function_call_ids[id.index()];
         debug_assert!(slot.is_none(), "function call for expression {id:?} was checked twice");
         *slot = Some(function_id);
+    }
+
+    /// Sets the local that an identifier reference is referencing.
+    fn set_identifier_local_id(&mut self, id: ExpressionId, local_id: LocalId) {
+        let slot = &mut self.identifier_local_ids[id.index()];
+        debug_assert!(slot.is_none(), "expression {id:?} was checked twice");
+        *slot = Some(local_id);
+    }
+
+    /// Sets the type of a local.
+    fn set_local_type_id(&mut self, id: LocalId, type_id: TypeId) {
+        let slot = &mut self.local_type_ids[id.index()];
+        debug_assert!(slot.is_none(), "local {id:?} was checked twice");
+        *slot = Some(type_id);
     }
 }
 
@@ -377,6 +409,24 @@ impl TypecheckerResult {
         self.function_call_ids[id.index()].expect("function call expression was not type checked")
     }
 
+    /// Return the [`LocalId`] of the local associated with the provided [`ExpressionId`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic if the expression was not type checked.
+    pub fn identifier_local_id_of(&self, id: ExpressionId) -> LocalId {
+        self.identifier_local_ids[id.index()].expect("expression was not type checked")
+    }
+
+    /// Return the [`TypeId`] of the expression with the provided [`LocalId`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic if the expression was not type checked.
+    pub fn local_type_of(&self, id: LocalId) -> TypeId {
+        self.local_type_ids[id.index()].expect("local was not type checked")
+    }
+
     /// Return whether compilation can continue (i.e. whether there are any error diagnostics in the result).
     pub fn can_continue(&self) -> bool {
         self.diagnostics
@@ -387,7 +437,11 @@ impl TypecheckerResult {
 
 /// Check the types of the definitions in the provided [`ParseResult`].
 pub fn check(parse_result: &ParseResult) -> TypecheckerResult {
-    let mut typechecker = Typechecker::new(parse_result.expression_count, parse_result.function_count);
+    let mut typechecker = Typechecker::new(
+        parse_result.expression_count,
+        parse_result.function_count,
+        parse_result.locals_count,
+    );
     for definition in &parse_result.definitions {
         typechecker.check_definition(definition);
     }
