@@ -6,7 +6,7 @@ mod type_expression;
 pub use definition::*;
 pub use expression::*;
 use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
-use petal_lexer::{Cursor, Token, TokenCursor, TokenKind};
+use petal_lexer::{Cursor, KeywordKind, Token, TokenCursor, TokenKind};
 use petal_span::Span;
 pub use statement::*;
 pub use type_expression::*;
@@ -111,18 +111,8 @@ impl Parser<'_, '_> {
 
     /// Parse a function definition at the parser's current position.
     fn next_function_definition(&mut self) -> Option<FunctionDefinition> {
-        // The first token must be an identifier of `func`.
-        let identifier_token = self.expect(TokenKind::Identifier)?;
-        let identifier_str = identifier_token.span.slice(self.source);
-
-        if identifier_str != "func" {
-            self.diagnostics.push(Diagnostic::error(
-                identifier_token.span,
-                format!("expected 'func' keyword, but got '{identifier_str}'"),
-            ));
-
-            return None;
-        }
+        // The first token must be a the func keyword.
+        let keyword_token = self.expect(TokenKind::Keyword(KeywordKind::Func))?;
 
         // Then, there must be the name of the function.
         let name_token = self.expect(TokenKind::Identifier)?;
@@ -174,7 +164,7 @@ impl Parser<'_, '_> {
 
         // Then, there must be a block.
         let body = self.next_block()?;
-        let span = identifier_token.span.until(body.span);
+        let span = keyword_token.span.until(body.span);
 
         Some(FunctionDefinition {
             id: self.create_func_id(),
@@ -212,18 +202,18 @@ impl Parser<'_, '_> {
     fn next_statement(&mut self) -> Option<Statement> {
         let token = self.cursor.peek()?;
 
-        let statement = if token.kind == TokenKind::Identifier {
-            match token.span.slice(self.source) {
-                "return" => self.next_return_statement().map(Statement::Return)?,
-                _ => self.next_variable_declaration().map(Statement::VariableDeclaration)?,
-            }
-        } else {
-            self.diagnostics.push(Diagnostic::error(
-                token.span,
-                format!("expected a statement, but got '{token:?}'"),
-            ));
+        let statement = match token.kind {
+            TokenKind::Keyword(KeywordKind::Return) => self.next_return_statement().map(Statement::Return)?,
+            TokenKind::Identifier => self.next_variable_declaration().map(Statement::VariableDeclaration)?,
 
-            return None;
+            _ => {
+                self.diagnostics.push(Diagnostic::error(
+                    token.span,
+                    format!("expected a statement, but got '{token:?}'"),
+                ));
+
+                return None;
+            }
         };
 
         self.expect(TokenKind::Semicolon)?;
@@ -233,17 +223,7 @@ impl Parser<'_, '_> {
 
     /// Parse a return statement at the parser's current position.
     fn next_return_statement(&mut self) -> Option<ReturnStatement> {
-        let keyword_token = self.expect(TokenKind::Identifier)?;
-        let keyword_str = keyword_token.span.slice(self.source);
-
-        if keyword_str != "return" {
-            self.diagnostics.push(Diagnostic::error(
-                keyword_token.span,
-                format!("expected 'return' keyword, but got '{keyword_str}'"),
-            ));
-
-            return None;
-        }
+        let keyword_token = self.expect(TokenKind::Keyword(KeywordKind::Return))?;
 
         // If the next token is a semicolon, then there is no value being returned.
         if self.cursor.peek().map_or_default(|it| it.kind == TokenKind::Semicolon) {

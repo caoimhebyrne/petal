@@ -24,6 +24,7 @@ impl Token {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
     Identifier,
+    Keyword(KeywordKind),
     Number,
 
     OpenBrace,
@@ -41,4 +42,20 @@ pub enum TokenKind {
 
     Comment,
     Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeywordKind {
+    Func,
+    Return,
+}
+
+impl KeywordKind {
+    pub fn from_string(string: &str) -> Option<KeywordKind> {
+        Some(match string {
+            "func" => KeywordKind::Func,
+            "return" => KeywordKind::Return,
+            _ => return None,
+        })
+    }
 }

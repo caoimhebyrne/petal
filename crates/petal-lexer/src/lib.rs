@@ -6,6 +6,8 @@ use petal_span::Span;
 pub use token::*;
 
 struct Lexer<'a> {
+    source: &'a str,
+
     /// The [`Cursor`] to consume characters from.
     cursor: CharCursor<'a>,
 }
@@ -14,6 +16,7 @@ impl<'a> Lexer<'a> {
     /// Create a new [`Lexer`] from a string slice.
     pub fn new(string: &'a str) -> Self {
         Self {
+            source: string,
             cursor: CharCursor::new(string),
         }
     }
@@ -27,13 +30,19 @@ impl<'a> Lexer<'a> {
         let kind = self.next_token_kind()?;
         let end = self.cursor.offset();
 
-        Some(Token::new(
-            kind,
-            Span::new(
-                u32::try_from(start).expect("source was over 4 GiB"),
-                u32::try_from(end).expect("source was over 4 GiB"),
-            ),
-        ))
+        let span = Span::new(
+            u32::try_from(start).expect("source was over 4 GiB"),
+            u32::try_from(end).expect("source was over 4 GiB"),
+        );
+
+        // identifiers could be keywords, so if it is one, we use a different token kind
+        let kind = if kind == TokenKind::Identifier {
+            KeywordKind::from_string(span.slice(self.source)).map_or(kind, TokenKind::Keyword)
+        } else {
+            kind
+        };
+
+        Some(Token::new(kind, span))
     }
 
     /// Return the token kind at the lexer's current position, advancing its cursor.
