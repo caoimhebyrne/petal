@@ -10,17 +10,18 @@ impl FunctionCodegen<'_> {
     pub(crate) fn visit_expression(&mut self, expression: &Expression) -> Value {
         match &expression.kind {
             ExpressionKind::IntegerLiteral(value) => {
-                let r#type = Codegen::type_of(self.check_result, self.check_result.type_of(expression.id));
+                let type_id = self.check_result.expression_types[&expression.id];
+                let r#type = Codegen::type_of(self.check_result, type_id);
                 self.builder.ins().iconst(r#type, *value)
             }
 
             ExpressionKind::IdentifierReference(_) => {
-                let local_id = self.check_result.identifier_local_id_of(expression.id);
+                let local_id = self.check_result.identifier_locals[&expression.id];
                 self.builder.use_var(self.locals[&local_id])
             }
 
             ExpressionKind::FunctionCall(function_call) => {
-                let function_id = self.check_result.function_id_of(expression.id);
+                let function_id = self.check_result.function_calls[&expression.id];
                 let codegen_func_id = self.func_ids[&function_id];
 
                 let function_reference = self.module.declare_func_in_func(codegen_func_id, self.builder.func);

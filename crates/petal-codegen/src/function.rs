@@ -26,7 +26,7 @@ impl FunctionCodegen<'_> {
         self.builder.switch_to_block(entry_block);
 
         let check_result = self.check_result;
-        let signature = check_result.signature_of(function.id);
+        let signature = &check_result.function_signatures[&function.id];
 
         for (index, parameter) in signature.parameters.iter().enumerate() {
             let r#type = Codegen::type_of(check_result, parameter.r#type);

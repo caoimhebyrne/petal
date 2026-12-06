@@ -24,7 +24,7 @@ impl FunctionCodegen<'_> {
     }
 
     fn visit_variable_declaration(&mut self, variable_declaration: &VariableDeclarationStatement) {
-        let type_id = self.check_result.local_type_of(variable_declaration.local_id);
+        let type_id = self.check_result.local_types[&variable_declaration.local_id];
         let r#type = Codegen::type_of(self.check_result, type_id);
 
         let value = self.visit_expression(&variable_declaration.value);

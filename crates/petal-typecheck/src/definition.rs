@@ -7,7 +7,7 @@ impl Typechecker {
         match definition {
             Definition::Function(function) => {
                 debug_assert!(
-                    self.signature.is_none(),
+                    self.return_type.is_none(),
                     "tried to check a function definition, but the last one did not clean up properly"
                 );
 
@@ -27,7 +27,7 @@ impl Typechecker {
                     .collect();
 
                 for parameter in &parameters {
-                    self.result.set_local_type_id(parameter.local_id, parameter.r#type);
+                    self.result.local_types.insert(parameter.local_id, parameter.r#type);
                 }
 
                 let signature = Signature {
@@ -37,11 +37,12 @@ impl Typechecker {
                     return_type,
                 };
 
-                self.result.set_function_signature(function.id, signature.clone());
+                self.return_type = Some(return_type);
+                self.check_block(&function.body, &signature);
+                self.return_type = None;
 
-                self.signature = Some(signature);
-                self.check_block(&function.body);
-                self.signature = None;
+                // todo: we can do this at an earlier stage probably
+                self.result.function_signatures.insert(function.id, signature);
 
                 let returns_value = !self.types_match(return_type, self.result.types.void());
                 if returns_value && !function.body.statements.iter().any(Self::always_returns) {

@@ -71,7 +71,7 @@ impl Codegen<'_> {
     fn visit_definition(&mut self, definition: &Definition) {
         match definition {
             Definition::Function(function) => {
-                let function_signature = self.check_result.signature_of(function.id);
+                let function_signature = &self.check_result.function_signatures[&function.id];
 
                 let mut parameters: Vec<Type> = Vec::with_capacity(function_signature.parameters.len());
 

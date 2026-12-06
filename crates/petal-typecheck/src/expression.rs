@@ -33,7 +33,7 @@ impl Typechecker {
 
     fn infer_expression(&mut self, expression: &Expression, expected_type: Option<TypeId>) -> TypeId {
         let type_id = self.infer_expression_kind(expression, expected_type);
-        self.result.set_expression_type(expression.id, type_id);
+        self.result.expression_types.insert(expression.id, type_id);
         type_id
     }
 
@@ -52,8 +52,8 @@ impl Typechecker {
 
             ExpressionKind::IdentifierReference(value) => {
                 if let Some(local_id) = self.scope.as_ref().and_then(|it| it.get_variable_local_id(value)) {
-                    self.result.set_identifier_local_id(expression.id, *local_id);
-                    self.result.local_type_of(*local_id)
+                    self.result.identifier_locals.insert(expression.id, *local_id);
+                    self.result.local_types[local_id] // todo: this should be optional so that we dont panic
                 } else {
                     self.error(expression.span, format!("variable '{value}' does not exist"));
                     self.result.types.invalid()
@@ -65,8 +65,7 @@ impl Typechecker {
                 let maybe_signature = self
                     .result
                     .function_signatures
-                    .iter()
-                    .filter_map(Option::as_ref)
+                    .values()
                     .find(|it| it.name == function_call.name)
                     .cloned();
 
@@ -84,7 +83,7 @@ impl Typechecker {
                     return self.result.types.invalid();
                 };
 
-                self.result.set_function_call_id(expression.id, signature.function_id);
+                self.result.function_calls.insert(expression.id, signature.function_id);
 
                 if signature.parameters.len() != function_call.arguments.len() {
                     self.error(
