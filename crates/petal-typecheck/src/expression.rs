@@ -1,4 +1,4 @@
-use petal_ast::{Expression, ExpressionKind};
+use petal_ast::{Expression, ExpressionKind, Operator};
 
 use crate::{TypeId, TypeKind, Typechecker};
 
@@ -163,7 +163,13 @@ impl Typechecker {
                 // on the right
                 let left = self.infer_expression(&binary_operation.left, expected_type);
                 self.check_expression(&binary_operation.right, left, Context::BinaryOperation);
-                left
+
+                // for comparisons, the result of the operation will always be a boolean
+                if binary_operation.operator == Operator::Equals || binary_operation.operator == Operator::NotEquals {
+                    self.result.types.boolean()
+                } else {
+                    left
+                }
             }
 
             ExpressionKind::BooleanLiteral(_) => self.result.types.boolean(),

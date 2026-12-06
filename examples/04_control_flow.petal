@@ -1,6 +1,6 @@
 func main(argc: i32) -> i32 {
-    if true {
-        return argc;
+    if argc != 0 {
+        return 1;
     } else {
         return 0;
     }

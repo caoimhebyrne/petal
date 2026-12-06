@@ -1,5 +1,5 @@
 use cranelift::{
-    codegen::ir::{InstBuilder, Value},
+    codegen::ir::{InstBuilder, Value, condcodes::IntCC},
     module::Module,
 };
 use petal_ast::{Expression, ExpressionKind, FunctionCall, Operator};
@@ -41,6 +41,8 @@ impl FunctionCodegen<'_> {
                     Operator::Subtract => self.builder.ins().isub(left, right),
                     Operator::Multiply => self.builder.ins().imul(left, right),
                     Operator::Divide => self.builder.ins().sdiv(left, right),
+                    Operator::Equals => self.builder.ins().icmp(IntCC::Equal, left, right),
+                    Operator::NotEquals => self.builder.ins().icmp(IntCC::NotEqual, left, right),
                 }
             }
         }

@@ -19,7 +19,7 @@ impl Parser<'_, '_> {
                 continue;
             }
 
-            let Some(operator) = Operator::from_token(kind) else {
+            let Some(operator) = self.parse_binary_operator() else {
                 break;
             };
 
@@ -27,8 +27,6 @@ impl Parser<'_, '_> {
             if left_bp < min_bp {
                 break;
             }
-
-            self.next();
 
             let right = self.parse_expression_bp(right_bp)?;
             let span = left.span.until(right.span);
@@ -44,6 +42,33 @@ impl Parser<'_, '_> {
         }
 
         Some(left)
+    }
+
+    fn parse_binary_operator(&mut self) -> Option<Operator> {
+        let operator = match self.nth(0)? {
+            TokenKind::Plus => Operator::Add,
+            TokenKind::Hyphen => Operator::Subtract,
+            TokenKind::Asterisk => Operator::Multiply,
+            TokenKind::Slash => Operator::Divide,
+
+            // fixme: TokenKind::DoubleEquals?
+            TokenKind::Equals if self.nth(1) == Some(TokenKind::Equals) => {
+                self.next();
+                Operator::Equals
+            }
+
+            // fixme: TokenKind::NotEquals
+            TokenKind::ExclamationMark if self.nth(1) == Some(TokenKind::Equals) => {
+                self.next();
+                Operator::NotEquals
+            }
+
+            _ => return None,
+        };
+
+        self.next();
+
+        Some(operator)
     }
 
     fn parse_primary(&mut self) -> Option<Expression> {

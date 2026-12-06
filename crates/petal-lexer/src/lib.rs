@@ -66,6 +66,7 @@ impl<'a> Lexer<'a> {
             '=' => TokenKind::Equals,
             '+' => TokenKind::Plus,
             '*' => TokenKind::Asterisk,
+            '!' => TokenKind::ExclamationMark,
 
             '-' => {
                 if self.cursor.consume_if(|it| it == '>').is_some() {

@@ -1,4 +1,3 @@
-use petal_lexer::TokenKind;
 use petal_span::Span;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,23 +35,16 @@ pub enum Operator {
     Subtract,
     Multiply,
     Divide,
+    Equals,
+    NotEquals,
 }
 
 impl Operator {
-    pub fn from_token(kind: TokenKind) -> Option<Self> {
-        Some(match kind {
-            TokenKind::Plus => Operator::Add,
-            TokenKind::Hyphen => Operator::Subtract,
-            TokenKind::Asterisk => Operator::Multiply,
-            TokenKind::Slash => Operator::Divide,
-            _ => return None,
-        })
-    }
-
     pub fn binding_power(self) -> (u8, u8) {
         match self {
             Self::Add | Self::Subtract => (1, 2),
             Self::Multiply | Self::Divide => (3, 4),
+            Self::Equals | Self::NotEquals => (5, 6),
         }
     }
 }

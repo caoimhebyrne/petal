@@ -41,6 +41,7 @@ pub enum TokenKind {
     Equals,
     Plus,
     Asterisk,
+    ExclamationMark,
 
     Arrow,
 
@@ -66,6 +67,7 @@ impl Display for TokenKind {
             TokenKind::Equals => write!(f, "`=`"),
             TokenKind::Plus => write!(f, "`+`"),
             TokenKind::Asterisk => write!(f, "`*`"),
+            TokenKind::ExclamationMark => write!(f, "!"),
 
             TokenKind::Arrow => write!(f, "`->`"),
 
