@@ -3,19 +3,9 @@ use petal_ast::Definition;
 use crate::{Parameter, Signature, Typechecker};
 
 impl Typechecker {
-    pub(super) fn check_definition(&mut self, definition: &Definition) {
+    pub(super) fn declare_definition(&mut self, definition: &Definition) {
         match definition {
             Definition::Function(function) => {
-                debug_assert!(
-                    self.return_type.is_none(),
-                    "tried to check a function definition, but the last one did not clean up properly"
-                );
-
-                let return_type = match &function.return_type {
-                    Some(expression) => self.resolve(expression),
-                    None => self.result.types.void(),
-                };
-
                 let parameters: Vec<Parameter> = function
                     .parameters
                     .iter()
@@ -30,6 +20,11 @@ impl Typechecker {
                     self.result.local_types.insert(parameter.local_id, parameter.r#type);
                 }
 
+                let return_type = match &function.return_type {
+                    Some(expression) => self.resolve(expression),
+                    None => self.result.types.void(),
+                };
+
                 let signature = Signature {
                     function_id: function.id,
                     name: function.name.clone(),
@@ -37,14 +32,27 @@ impl Typechecker {
                     return_type,
                 };
 
-                self.return_type = Some(return_type);
+                self.result.function_signatures.insert(function.id, signature);
+            }
+        }
+    }
+
+    pub(super) fn check_definition(&mut self, definition: &Definition) {
+        match definition {
+            Definition::Function(function) => {
+                debug_assert!(
+                    self.return_type.is_none(),
+                    "tried to check a function definition, but the last one did not clean up properly"
+                );
+
+                // fixme(clone): bad
+                let signature = self.result.function_signatures[&function.id].clone();
+
+                self.return_type = Some(signature.return_type);
                 self.check_block(&function.body, &signature);
                 self.return_type = None;
 
-                // todo: we can do this at an earlier stage probably
-                self.result.function_signatures.insert(function.id, signature);
-
-                let returns_value = !self.types_match(return_type, self.result.types.void());
+                let returns_value = !self.types_match(signature.return_type, self.result.types.void());
                 if returns_value && !function.body.statements.iter().any(Self::always_returns) {
                     let span = function.return_type.as_ref().map_or(function.span, |it| it.span);
                     self.error(span, "function is missing a return statement");

@@ -125,6 +125,10 @@ pub fn check(parse_result: &ParseResult) -> TypecheckerResult {
     let mut typechecker = Typechecker::default();
 
     for definition in &parse_result.definitions {
+        typechecker.declare_definition(definition);
+    }
+
+    for definition in &parse_result.definitions {
         typechecker.check_definition(definition);
     }
 

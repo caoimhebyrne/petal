@@ -67,25 +67,39 @@ impl Codegen<'_> {
 }
 
 impl Codegen<'_> {
-    /// Visits a top level definition in a program.
-    fn visit_definition(&mut self, definition: &Definition) {
+    fn declare_definition(&mut self, definition: &Definition) {
         match definition {
             Definition::Function(function) => {
                 let function_signature = &self.check_result.function_signatures[&function.id];
 
-                let mut parameters: Vec<Type> = Vec::with_capacity(function_signature.parameters.len());
+                let mut signature = self.module.make_signature();
 
                 for parameter in &function_signature.parameters {
                     let r#type = Self::type_of(self.check_result, parameter.r#type);
-                    self.context.func.signature.params.push(AbiParam::new(r#type));
-                    parameters.push(r#type);
+                    signature.params.push(AbiParam::new(r#type));
                 }
 
-                // for non-void types, we can push the return type to the signature
                 if function_signature.return_type != self.check_result.types.void() {
                     let return_type = Self::type_of(self.check_result, function_signature.return_type);
-                    self.context.func.signature.returns.push(AbiParam::new(return_type));
+                    signature.returns.push(AbiParam::new(return_type));
                 }
+
+                let id = self
+                    .module
+                    .declare_function(&function.name, module::Linkage::Export, &signature)
+                    .expect("failed to declare function");
+
+                self.func_ids.insert(function.id, id);
+            }
+        }
+    }
+
+    /// Visits a top level definition in a program.
+    fn visit_definition(&mut self, definition: &Definition) {
+        match definition {
+            Definition::Function(function) => {
+                let id = self.func_ids[&function.id];
+                self.context.func.signature = self.module.declarations().get_function_decl(id).signature.clone();
 
                 let function_codegen = FunctionCodegen {
                     builder: FunctionBuilder::new(&mut self.context.func, &mut self.builder_context),
@@ -96,13 +110,6 @@ impl Codegen<'_> {
                 };
 
                 function_codegen.build(function);
-
-                let id = self
-                    .module
-                    .declare_function(&function.name, module::Linkage::Export, &self.context.func.signature)
-                    .expect("failed to declare function");
-
-                self.func_ids.insert(function.id, id);
 
                 if self.dump_ir {
                     println!("; {}", function.name);
@@ -134,6 +141,10 @@ impl Codegen<'_> {
 
 pub fn codegen(check_result: &TypecheckerResult, definitions: &[Definition], dump_ir: bool) -> Vec<u8> {
     let mut codegen = Codegen::new(check_result, "main", dump_ir);
+
+    for definition in definitions {
+        codegen.declare_definition(definition);
+    }
 
     for definition in definitions {
         codegen.visit_definition(definition);

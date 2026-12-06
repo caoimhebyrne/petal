@@ -1,0 +1,8 @@
+// `main` calls `later` before `later` has been defined in the file.
+func main() -> i32 {
+    return later();
+}
+
+func later() -> i32 {
+    return 1;
+}
