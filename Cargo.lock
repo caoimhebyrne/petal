@@ -535,7 +535,6 @@ version = "0.1.0"
 dependencies = [
  "petal-ast",
  "petal-diagnostic",
- "petal-lexer",
  "petal-span",
 ]
 

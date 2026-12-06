@@ -1,0 +1,113 @@
+use petal_ast::{Expression, ExpressionKind};
+
+use crate::{TypeId, TypeKind, Typechecker};
+
+#[derive(Clone, Copy)]
+pub(super) enum Context {
+    ReturnValue,
+    FunctionArgument,
+    VariableValue,
+}
+
+impl Context {
+    fn message(self, expected: TypeKind, found: TypeKind) -> String {
+        match self {
+            Self::ReturnValue => {
+                format!("cannot return value of type '{found}' from function with return type '{expected}'")
+            }
+            Self::FunctionArgument => format!("parameter's type is '{expected}', but argument has type of '{found}'"),
+            Self::VariableValue => format!("value type '{found}' does not match variable's type of '{expected}'"),
+        }
+    }
+}
+
+impl Typechecker {
+    pub(super) fn check_expression(&mut self, expression: &Expression, expected: TypeId, context: Context) -> TypeId {
+        let type_id = self.infer_expression(expression, Some(expected));
+        if !self.types_match(type_id, expected) {
+            let message = context.message(self.ty(expected), self.ty(type_id));
+            self.error(expression.span, message);
+        }
+        type_id
+    }
+
+    fn infer_expression(&mut self, expression: &Expression, expected_type: Option<TypeId>) -> TypeId {
+        let type_id = self.infer_expression_kind(expression, expected_type);
+        self.result.set_expression_type(expression.id, type_id);
+        type_id
+    }
+
+    fn infer_expression_kind(&mut self, expression: &Expression, expected_type: Option<TypeId>) -> TypeId {
+        match &expression.kind {
+            ExpressionKind::IntegerLiteral(_) => {
+                let kind = match expected_type.map(|it| self.ty(it)) {
+                    // todo(type): make sure the literal value can actually fit within the expected type's bits
+                    Some(TypeKind::Integer(bits)) => TypeKind::Integer(bits),
+                    // todo(type): infer the size of the integer based on its value.
+                    _ => TypeKind::Integer(32),
+                };
+
+                self.result.types.intern(kind)
+            }
+
+            ExpressionKind::IdentifierReference(value) => {
+                if let Some(local_id) = self.scope.as_ref().and_then(|it| it.get_variable_local_id(value)) {
+                    self.result.set_identifier_local_id(expression.id, *local_id);
+                    self.result.local_type_of(*local_id)
+                } else {
+                    self.error(expression.span, format!("variable '{value}' does not exist"));
+                    self.result.types.invalid()
+                }
+            }
+
+            ExpressionKind::FunctionCall(function_call) => {
+                // fixme(clone): this is ugly
+                let maybe_signature = self
+                    .result
+                    .function_signatures
+                    .iter()
+                    .filter_map(Option::as_ref)
+                    .find(|it| it.name == function_call.name)
+                    .cloned();
+
+                let Some(signature) = maybe_signature else {
+                    self.error(
+                        expression.span,
+                        format!("function '{}' does not exist", function_call.name),
+                    );
+
+                    // fixme: i don't want to do this here
+                    for argument in &function_call.arguments {
+                        self.infer_expression(argument, None);
+                    }
+
+                    return self.result.types.invalid();
+                };
+
+                self.result.set_function_call_id(expression.id, signature.function_id);
+
+                if signature.parameters.len() != function_call.arguments.len() {
+                    self.error(
+                        expression.span,
+                        format!(
+                            "function has {} parameter(s), but {} argument(s) were passed",
+                            signature.parameters.len(),
+                            function_call.arguments.len()
+                        ),
+                    );
+
+                    // we don't return here, because we want to still check the expressions that we have for any errors
+                }
+
+                for (index, argument) in function_call.arguments.iter().enumerate() {
+                    match signature.parameters.get(index) {
+                        Some(parameter) => self.check_expression(argument, parameter.r#type, Context::FunctionArgument),
+                        None => self.infer_expression(argument, None),
+                    };
+                }
+
+                signature.return_type
+            }
+        }
+    }
+}

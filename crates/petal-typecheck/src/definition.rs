@@ -1,0 +1,54 @@
+use petal_ast::Definition;
+
+use crate::{Parameter, Signature, Typechecker};
+
+impl Typechecker {
+    pub(super) fn check_definition(&mut self, definition: &Definition) {
+        match definition {
+            Definition::Function(function) => {
+                debug_assert!(
+                    self.signature.is_none(),
+                    "tried to check a function definition, but the last one did not clean up properly"
+                );
+
+                let return_type = match &function.return_type {
+                    Some(expression) => self.resolve(expression),
+                    None => self.result.types.void(),
+                };
+
+                let parameters: Vec<Parameter> = function
+                    .parameters
+                    .iter()
+                    .map(|it| Parameter {
+                        local_id: it.local_id,
+                        name: it.name.clone(),
+                        r#type: self.resolve(&it.r#type),
+                    })
+                    .collect();
+
+                for parameter in &parameters {
+                    self.result.set_local_type_id(parameter.local_id, parameter.r#type);
+                }
+
+                let signature = Signature {
+                    function_id: function.id,
+                    name: function.name.clone(),
+                    parameters,
+                    return_type,
+                };
+
+                self.result.set_function_signature(function.id, signature.clone());
+
+                self.signature = Some(signature);
+                self.check_block(&function.body);
+                self.signature = None;
+
+                let returns_value = !self.types_match(return_type, self.result.types.void());
+                if returns_value && !function.body.statements.iter().any(Self::always_returns) {
+                    let span = function.return_type.as_ref().map_or(function.span, |it| it.span);
+                    self.error(span, "function is missing a return statement");
+                }
+            }
+        }
+    }
+}
