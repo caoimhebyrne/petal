@@ -1,7 +1,10 @@
 func main(argc: i32) -> i32 {
     if true {
         return argc;
+    } else {
+        return 0;
     }
 
-    return 0;
+    // fixme: this should not be required
+    return 255;
 }

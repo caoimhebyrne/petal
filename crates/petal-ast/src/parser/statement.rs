@@ -32,20 +32,38 @@ impl Parser<'_, '_> {
 
         let condition = self.parse_expression()?;
 
-        let (statements, statements_span) =
-            self.parse_delimited(TokenKind::OpenBrace, TokenKind::CloseBrace, None, Self::parse_statement)?;
+        let then_block = {
+            let (statements, statements_span) =
+                self.parse_delimited(TokenKind::OpenBrace, TokenKind::CloseBrace, None, Self::parse_statement)?;
 
-        let if_span = if_token.span.until(statements_span);
+            Block {
+                statements,
+                span: statements_span,
+            }
+        };
+
+        let else_block = if self.eat(TokenKind::Keyword(KeywordKind::Else)).is_some() {
+            let (statements, statements_span) =
+                self.parse_delimited(TokenKind::OpenBrace, TokenKind::CloseBrace, None, Self::parse_statement)?;
+
+            Some(Block {
+                statements,
+                span: statements_span,
+            })
+        } else {
+            None
+        };
+
+        // fixme: ugly
+        let previous_token = self.tokens.get(self.cursor - 1).unwrap();
 
         Some(self.make_stmt(
             StatementKind::If(IfStatement {
                 condition,
-                block: Block {
-                    statements,
-                    span: statements_span,
-                },
+                then_block,
+                else_block,
             }),
-            if_span,
+            if_token.span.until(previous_token.span),
         ))
     }
 

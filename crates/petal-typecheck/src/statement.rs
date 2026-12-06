@@ -41,7 +41,12 @@ impl Typechecker {
 
             StatementKind::If(r#if) => {
                 self.check_expression(&r#if.condition, self.result.types.boolean(), Context::Condition);
-                self.check_block(&r#if.block, None);
+
+                self.check_block(&r#if.then_block, None);
+
+                if let Some(else_block) = &r#if.else_block {
+                    self.check_block(else_block, None);
+                }
             }
         }
     }

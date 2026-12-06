@@ -38,7 +38,7 @@ impl FunctionCodegen<'_> {
         {
             self.builder.switch_to_block(block_then);
 
-            for statement in &r#if.block.statements {
+            for statement in &r#if.then_block.statements {
                 if self.is_terminated() {
                     break;
                 }
@@ -53,17 +53,25 @@ impl FunctionCodegen<'_> {
             self.builder.seal_block(block_then);
         }
 
-        {
-            self.builder.switch_to_block(block_else);
+        // fixme: the else block is redundant if there is not one explicitly in the code, it should just be the
+        //        fallthrough block in this case!
+        self.builder.switch_to_block(block_else);
 
-            // todo: else block
+        if let Some(else_block) = &r#if.else_block {
+            for statement in &else_block.statements {
+                if self.is_terminated() {
+                    break;
+                }
 
-            if !self.is_terminated() {
-                self.builder.ins().jump(block_fallthrough, &[]);
+                self.visit_statement(statement);
             }
-
-            self.builder.seal_block(block_else);
         }
+
+        if !self.is_terminated() {
+            self.builder.ins().jump(block_fallthrough, &[]);
+        }
+
+        self.builder.seal_block(block_else);
 
         self.builder.switch_to_block(block_fallthrough);
     }

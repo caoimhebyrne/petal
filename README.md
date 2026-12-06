@@ -10,8 +10,8 @@
 - [x] All signed and unsigned integer types
 - [x] Boolean type and boolean literals
 - [ ] Control Flow
-    - [ ] If
-        - [ ] Else
+    - [x] If
+        - [x] Else
     - [ ] While
 
 ## License

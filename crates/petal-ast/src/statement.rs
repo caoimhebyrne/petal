@@ -41,7 +41,8 @@ pub struct VariableDeclarationStatement {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IfStatement {
     pub condition: Expression,
-    pub block: Block,
+    pub then_block: Block,
+    pub else_block: Option<Block>,
 }
 
 /// A block of [`Statement`]s.
