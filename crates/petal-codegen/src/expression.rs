@@ -2,12 +2,12 @@ use cranelift::{
     codegen::ir::{InstBuilder, Value},
     module::Module,
 };
-use petal_ast::{Expression, ExpressionKind, Operator};
+use petal_ast::{Expression, ExpressionKind, FunctionCall, Operator};
 
 use crate::{Codegen, function::FunctionCodegen};
 
 impl FunctionCodegen<'_> {
-    pub(crate) fn visit_expression(&mut self, expression: &Expression) -> Value {
+    pub(super) fn visit_expression(&mut self, expression: &Expression) -> Value {
         match &expression.kind {
             ExpressionKind::IntegerLiteral(value) => {
                 let type_id = self.check_result.expression_types[&expression.id];
@@ -20,21 +20,9 @@ impl FunctionCodegen<'_> {
                 self.builder.use_var(self.locals[&local_id])
             }
 
-            ExpressionKind::FunctionCall(function_call) => {
-                let function_id = self.check_result.function_calls[&expression.id];
-                let codegen_func_id = self.func_ids[&function_id];
-
-                let function_reference = self.module.declare_func_in_func(codegen_func_id, self.builder.func);
-
-                let arguments: Vec<Value> = function_call
-                    .arguments
-                    .iter()
-                    .map(|it| self.visit_expression(it))
-                    .collect();
-
-                let instruction = self.builder.ins().call(function_reference, &arguments);
-                self.builder.inst_results(instruction)[0]
-            }
+            ExpressionKind::FunctionCall(function_call) => *self
+                .visit_function_call(expression, function_call)
+                .expect("void function call cannot be used as a value"),
 
             ExpressionKind::BinaryOperation(binary_operation) => {
                 let left = self.visit_expression(&binary_operation.left);
@@ -50,5 +38,25 @@ impl FunctionCodegen<'_> {
                 }
             }
         }
+    }
+
+    pub(super) fn visit_function_call(
+        &mut self,
+        expression: &Expression,
+        function_call: &FunctionCall,
+    ) -> Option<&Value> {
+        let function_id = self.check_result.function_calls[&expression.id];
+        let codegen_func_id = self.func_ids[&function_id];
+
+        let function_reference = self.module.declare_func_in_func(codegen_func_id, self.builder.func);
+
+        let arguments: Vec<Value> = function_call
+            .arguments
+            .iter()
+            .map(|it| self.visit_expression(it))
+            .collect();
+
+        let instruction = self.builder.ins().call(function_reference, &arguments);
+        self.builder.inst_results(instruction).first()
     }
 }

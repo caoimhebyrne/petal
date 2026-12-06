@@ -35,7 +35,7 @@ impl Typechecker {
         type_id
     }
 
-    fn infer_expression(&mut self, expression: &Expression, expected_type: Option<TypeId>) -> TypeId {
+    pub(super) fn infer_expression(&mut self, expression: &Expression, expected_type: Option<TypeId>) -> TypeId {
         let type_id = self.infer_expression_kind(expression, expected_type);
         self.result.expression_types.insert(expression.id, type_id);
         type_id

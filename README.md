@@ -4,7 +4,7 @@
 
 - [x] Function calls
     - [x] As expressions (`foo: i32 = bar();`)
-    - [ ] As statements (`baz();`)
+    - [x] As statements (`baz();`)
 - [x] Variable declartions
 - [x] Binary operations
 - [ ] All signed and unsigned integer types

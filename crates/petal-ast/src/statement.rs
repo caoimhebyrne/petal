@@ -10,6 +10,7 @@ pub struct Statement {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StatementKind {
+    Expression(Expression),
     Return(Option<Expression>),
     VariableDeclaration(VariableDeclarationStatement),
 }

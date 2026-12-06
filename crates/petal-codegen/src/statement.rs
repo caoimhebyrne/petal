@@ -1,11 +1,21 @@
 use cranelift::codegen::ir::{InstBuilder, Value};
-use petal_ast::{Expression, Statement, StatementKind, VariableDeclarationStatement};
+use petal_ast::{Expression, ExpressionKind, Statement, StatementKind, VariableDeclarationStatement};
 
 use crate::{Codegen, function::FunctionCodegen};
 
 impl FunctionCodegen<'_> {
     pub(crate) fn visit_statement(&mut self, statement: &Statement) {
         match &statement.kind {
+            StatementKind::Expression(expression) => match &expression.kind {
+                ExpressionKind::FunctionCall(function_call) => {
+                    self.visit_function_call(expression, function_call);
+                }
+
+                _ => {
+                    self.visit_expression(expression);
+                }
+            },
+
             StatementKind::Return(value) => self.visit_return(value.as_ref()),
 
             StatementKind::VariableDeclaration(variable_declaration) => {

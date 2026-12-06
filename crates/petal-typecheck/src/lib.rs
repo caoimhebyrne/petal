@@ -47,7 +47,7 @@ impl Typechecker {
     fn always_returns(statement: &Statement) -> bool {
         match statement.kind {
             StatementKind::Return(_) => true,
-            StatementKind::VariableDeclaration(_) => false,
+            StatementKind::VariableDeclaration(_) | StatementKind::Expression(_) => false,
         }
     }
 

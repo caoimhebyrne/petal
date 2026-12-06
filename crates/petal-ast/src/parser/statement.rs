@@ -9,9 +9,13 @@ impl Parser<'_, '_> {
 
         let statement = match token.kind {
             TokenKind::Keyword(KeywordKind::Return) => self.parse_return()?,
-            TokenKind::Identifier => self.parse_variable_declaration()?,
+            TokenKind::Identifier if self.nth(1) == Some(TokenKind::Colon) => self.parse_variable_declaration()?,
 
-            _ => return self.error(token.span, format!("expected a statement, but got {}", token.kind)),
+            _ => {
+                let expression = self.parse_expression()?;
+                let span = expression.span;
+                self.make_stmt(StatementKind::Expression(expression), span)
+            }
         };
 
         self.expect(TokenKind::Semicolon)?;

@@ -36,6 +36,10 @@ impl Typechecker {
                     .local_types
                     .insert(variable_declaration.local_id, variable_type);
             }
+
+            StatementKind::Expression(expression) => {
+                self.infer_expression(expression, None);
+            }
         }
     }
 }
