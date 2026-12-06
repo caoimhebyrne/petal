@@ -13,13 +13,14 @@ pub enum StatementKind {
     Assignment(AssignmentStatement),
     Expression(Expression),
     If(IfStatement),
+    While(WhileStatement),
     Return(Option<Expression>),
     VariableDeclaration(VariableDeclarationStatement),
 }
 
 impl StatementKind {
     pub fn requires_semicolon(&self) -> bool {
-        !matches!(self, Self::If(_))
+        !matches!(self, Self::If(_) | Self::While(_))
     }
 }
 
@@ -50,6 +51,12 @@ pub struct IfStatement {
     pub condition: Expression,
     pub then_block: Block,
     pub else_block: Option<Block>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WhileStatement {
+    pub condition: Expression,
+    pub block: Block,
 }
 
 /// A block of [`Statement`]s.

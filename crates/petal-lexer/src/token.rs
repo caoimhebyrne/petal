@@ -85,6 +85,7 @@ impl Display for KeywordKind {
             KeywordKind::False => write!(f, "false"),
             KeywordKind::If => write!(f, "if"),
             KeywordKind::Else => write!(f, "else"),
+            KeywordKind::While => write!(f, "while"),
         }
     }
 }
@@ -97,6 +98,7 @@ pub enum KeywordKind {
     False,
     If,
     Else,
+    While,
 }
 
 impl KeywordKind {
@@ -108,6 +110,7 @@ impl KeywordKind {
             "false" => KeywordKind::False,
             "if" => KeywordKind::If,
             "else" => KeywordKind::Else,
+            "while" => KeywordKind::While,
             _ => return None,
         })
     }

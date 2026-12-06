@@ -1,5 +1,7 @@
 use cranelift::codegen::ir::{InstBuilder, Value};
-use petal_ast::{Expression, ExpressionKind, IfStatement, Statement, StatementKind, VariableDeclarationStatement};
+use petal_ast::{
+    Expression, ExpressionKind, IfStatement, Statement, StatementKind, VariableDeclarationStatement, WhileStatement,
+};
 
 use crate::{Codegen, function::FunctionCodegen};
 
@@ -29,6 +31,8 @@ impl FunctionCodegen<'_> {
             StatementKind::VariableDeclaration(variable_declaration) => {
                 self.visit_variable_declaration(variable_declaration);
             }
+
+            StatementKind::While(r#while) => self.visit_while(r#while),
         }
     }
 
@@ -100,5 +104,43 @@ impl FunctionCodegen<'_> {
         self.builder.def_var(variable, value);
 
         self.locals.insert(variable_declaration.local_id, variable);
+    }
+
+    fn visit_while(&mut self, r#while: &WhileStatement) {
+        let block_condition = self.builder.create_block();
+        let block_then = self.builder.create_block();
+        let block_fallthrough = self.builder.create_block();
+
+        self.builder.ins().jump(block_condition, &[]);
+
+        {
+            self.builder.switch_to_block(block_condition);
+
+            let condition = self.visit_expression(&r#while.condition);
+            self.builder
+                .ins()
+                .brif(condition, block_then, &[], block_fallthrough, &[]);
+        }
+
+        {
+            self.builder.switch_to_block(block_then);
+
+            for statement in &r#while.block.statements {
+                if self.is_terminated() {
+                    break;
+                }
+
+                self.visit_statement(statement);
+            }
+
+            if !self.is_terminated() {
+                self.builder.ins().jump(block_condition, &[]);
+            }
+
+            self.builder.seal_block(block_then);
+        }
+
+        self.builder.seal_block(block_condition);
+        self.builder.switch_to_block(block_fallthrough);
     }
 }

@@ -59,6 +59,11 @@ impl Typechecker {
                     self.check_block(else_block, None);
                 }
             }
+
+            StatementKind::While(r#while) => {
+                self.check_expression(&r#while.condition, self.result.types.boolean(), Context::Condition);
+                self.check_block(&r#while.block, None);
+            }
         }
     }
 }

@@ -1,7 +1,8 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
 use crate::{
-    AssignmentStatement, Block, IfStatement, Statement, StatementKind, VariableDeclarationStatement, parser::Parser,
+    AssignmentStatement, Block, IfStatement, Statement, StatementKind, VariableDeclarationStatement, WhileStatement,
+    parser::Parser,
 };
 
 impl Parser<'_, '_> {
@@ -12,6 +13,8 @@ impl Parser<'_, '_> {
             TokenKind::Keyword(KeywordKind::If) => self.parse_if()?,
 
             TokenKind::Keyword(KeywordKind::Return) => self.parse_return()?,
+
+            TokenKind::Keyword(KeywordKind::While) => self.parse_while()?,
 
             TokenKind::Identifier if self.nth(1) == Some(TokenKind::Colon) => self.parse_variable_declaration()?,
 
@@ -104,7 +107,7 @@ impl Parser<'_, '_> {
 
         let r#type = self.parse_type_expression()?;
 
-        self.expect(TokenKind::Equals);
+        self.expect(TokenKind::Equals)?;
 
         let value = self.parse_expression()?;
         let span = identifier_token.span.until(value.span);
@@ -116,6 +119,28 @@ impl Parser<'_, '_> {
                 name: name.to_string(),
                 r#type,
                 value,
+            }),
+            span,
+        ))
+    }
+
+    fn parse_while(&mut self) -> Option<Statement> {
+        let while_token = self.expect(TokenKind::Keyword(KeywordKind::While))?;
+
+        let condition = self.parse_expression()?;
+
+        let (statements, statements_span) =
+            self.parse_delimited(TokenKind::OpenBrace, TokenKind::CloseBrace, None, Self::parse_statement)?;
+
+        let span = while_token.span.until(statements_span);
+
+        Some(self.make_stmt(
+            StatementKind::While(WhileStatement {
+                block: Block {
+                    statements,
+                    span: statements_span,
+                },
+                condition,
             }),
             span,
         ))

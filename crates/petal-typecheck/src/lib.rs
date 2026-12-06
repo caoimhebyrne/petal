@@ -27,7 +27,8 @@ impl Typechecker {
             StatementKind::If(_)
             | StatementKind::VariableDeclaration(_)
             | StatementKind::Expression(_)
-            | StatementKind::Assignment(_) => false,
+            | StatementKind::Assignment(_)
+            | StatementKind::While(_) => false,
         }
     }
 
