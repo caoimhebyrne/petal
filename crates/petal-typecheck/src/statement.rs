@@ -38,6 +38,11 @@ impl Typechecker {
             StatementKind::Expression(expression) => {
                 self.infer_expression(expression, None);
             }
+
+            StatementKind::If(r#if) => {
+                self.check_expression(&r#if.condition, self.result.types.boolean(), Context::Condition);
+                self.check_block(&r#if.block, None);
+            }
         }
     }
 }

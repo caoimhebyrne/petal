@@ -1,14 +1,16 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
-use crate::{Statement, StatementKind, VariableDeclarationStatement, parser::Parser};
+use crate::{Block, IfStatement, Statement, StatementKind, VariableDeclarationStatement, parser::Parser};
 
 impl Parser<'_, '_> {
-    /// Parse a statement at the parser's current position.
     pub(super) fn parse_statement(&mut self) -> Option<Statement> {
         let token = self.tokens.get(self.cursor).copied()?;
 
         let statement = match token.kind {
+            TokenKind::Keyword(KeywordKind::If) => self.parse_if()?,
+
             TokenKind::Keyword(KeywordKind::Return) => self.parse_return()?,
+
             TokenKind::Identifier if self.nth(1) == Some(TokenKind::Colon) => self.parse_variable_declaration()?,
 
             _ => {
@@ -18,11 +20,35 @@ impl Parser<'_, '_> {
             }
         };
 
-        self.expect(TokenKind::Semicolon)?;
+        if statement.kind.requires_semicolon() {
+            self.expect(TokenKind::Semicolon)?;
+        }
+
         Some(statement)
     }
 
-    /// Parse a return statement at the parser's current position.
+    fn parse_if(&mut self) -> Option<Statement> {
+        let if_token = self.expect(TokenKind::Keyword(KeywordKind::If))?;
+
+        let condition = self.parse_expression()?;
+
+        let (statements, statements_span) =
+            self.parse_delimited(TokenKind::OpenBrace, TokenKind::CloseBrace, None, Self::parse_statement)?;
+
+        let if_span = if_token.span.until(statements_span);
+
+        Some(self.make_stmt(
+            StatementKind::If(IfStatement {
+                condition,
+                block: Block {
+                    statements,
+                    span: statements_span,
+                },
+            }),
+            if_span,
+        ))
+    }
+
     fn parse_return(&mut self) -> Option<Statement> {
         let keyword_token = self.expect(TokenKind::Keyword(KeywordKind::Return))?;
 
@@ -37,7 +63,6 @@ impl Parser<'_, '_> {
         Some(self.make_stmt(StatementKind::Return(Some(value)), span))
     }
 
-    /// Parse a variable declaration statement at the parser's current position.
     fn parse_variable_declaration(&mut self) -> Option<Statement> {
         let identifier_token = self.expect(TokenKind::Identifier)?;
         let name = identifier_token.span.slice(self.source);

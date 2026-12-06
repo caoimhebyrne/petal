@@ -24,15 +24,17 @@ impl Typechecker {
     fn always_returns(statement: &Statement) -> bool {
         match statement.kind {
             StatementKind::Return(_) => true,
-            StatementKind::VariableDeclaration(_) | StatementKind::Expression(_) => false,
+            StatementKind::If(_) | StatementKind::VariableDeclaration(_) | StatementKind::Expression(_) => false,
         }
     }
 
-    fn check_block(&mut self, block: &Block, signature: &Signature) {
+    fn check_block(&mut self, block: &Block, parameters: Option<&Vec<Parameter>>) {
         self.push_scope();
 
-        for parameter in &signature.parameters {
-            self.declare_local(parameter.name.clone(), parameter.local_id);
+        if let Some(parameters) = parameters {
+            for parameter in parameters {
+                self.declare_local(parameter.name.clone(), parameter.local_id);
+            }
         }
 
         for statement in &block.statements {

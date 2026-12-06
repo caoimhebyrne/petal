@@ -11,8 +11,15 @@ pub struct Statement {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StatementKind {
     Expression(Expression),
+    If(IfStatement),
     Return(Option<Expression>),
     VariableDeclaration(VariableDeclarationStatement),
+}
+
+impl StatementKind {
+    pub fn requires_semicolon(&self) -> bool {
+        !matches!(self, Self::If(_))
+    }
 }
 
 /// Declares a variable with an initial value within a block.
@@ -29,6 +36,12 @@ pub struct VariableDeclarationStatement {
 
     /// The initial value being assigned to the variable.
     pub value: Expression,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IfStatement {
+    pub condition: Expression,
+    pub block: Block,
 }
 
 /// A block of [`Statement`]s.

@@ -1,0 +1,7 @@
+func main(argc: i32) -> i32 {
+    if true {
+        return argc;
+    }
+
+    return 0;
+}

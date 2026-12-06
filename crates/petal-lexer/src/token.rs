@@ -81,6 +81,7 @@ impl Display for KeywordKind {
             KeywordKind::Return => write!(f, "return"),
             KeywordKind::True => write!(f, "true"),
             KeywordKind::False => write!(f, "false"),
+            KeywordKind::If => write!(f, "if"),
         }
     }
 }
@@ -91,6 +92,7 @@ pub enum KeywordKind {
     Return,
     True,
     False,
+    If,
 }
 
 impl KeywordKind {
@@ -100,6 +102,7 @@ impl KeywordKind {
             "return" => KeywordKind::Return,
             "true" => KeywordKind::True,
             "false" => KeywordKind::False,
+            "if" => KeywordKind::If,
             _ => return None,
         })
     }

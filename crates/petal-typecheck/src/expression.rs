@@ -30,6 +30,7 @@ fn fits(kind: TypeKind, value: i64) -> bool {
 #[derive(Clone, Copy)]
 pub(super) enum Context {
     BinaryOperation,
+    Condition,
     ReturnValue,
     FunctionArgument,
     VariableValue,
@@ -41,6 +42,7 @@ impl Context {
             Self::BinaryOperation => format!(
                 "right side of binary operation is '{found}', which does not match the left side of '{expected}'"
             ),
+            Self::Condition => format!("condition in if statement must evaluate to a boolean type, but got '{found}'"),
             Self::ReturnValue => {
                 format!("cannot return value of type '{found}' from function with return type '{expected}'")
             }

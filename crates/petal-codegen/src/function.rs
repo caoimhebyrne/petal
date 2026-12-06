@@ -52,12 +52,14 @@ impl FunctionCodegen<'_> {
             self.builder.ins().return_(&[]);
         }
 
-        self.builder.seal_block(entry_block);
+        // fixme: each block should be sealed before we get here, whenever we switch to a new block, it should seal the
+        //        last?
+        self.builder.seal_all_blocks();
         self.builder.finalize(self.module.target_config());
     }
 
     /// Return whether the current block ends in a terminator (e.g. `return`).
-    fn is_terminated(&self) -> bool {
+    pub(crate) fn is_terminated(&self) -> bool {
         let Some(block) = self.builder.current_block() else {
             return false;
         };

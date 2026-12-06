@@ -1,5 +1,5 @@
 use cranelift::codegen::ir::{InstBuilder, Value};
-use petal_ast::{Expression, ExpressionKind, Statement, StatementKind, VariableDeclarationStatement};
+use petal_ast::{Expression, ExpressionKind, IfStatement, Statement, StatementKind, VariableDeclarationStatement};
 
 use crate::{Codegen, function::FunctionCodegen};
 
@@ -16,12 +16,56 @@ impl FunctionCodegen<'_> {
                 }
             },
 
+            StatementKind::If(r#if) => self.visit_if(r#if),
+
             StatementKind::Return(value) => self.visit_return(value.as_ref()),
 
             StatementKind::VariableDeclaration(variable_declaration) => {
                 self.visit_variable_declaration(variable_declaration);
             }
         }
+    }
+
+    fn visit_if(&mut self, r#if: &IfStatement) {
+        let condition = self.visit_expression(&r#if.condition);
+
+        let block_then = self.builder.create_block();
+        let block_else = self.builder.create_block();
+        let block_fallthrough = self.builder.create_block();
+
+        self.builder.ins().brif(condition, block_then, &[], block_else, &[]);
+
+        {
+            self.builder.switch_to_block(block_then);
+
+            for statement in &r#if.block.statements {
+                if self.is_terminated() {
+                    break;
+                }
+
+                self.visit_statement(statement);
+            }
+
+            if !self.is_terminated() {
+                self.builder.ins().jump(block_fallthrough, &[]);
+            }
+
+            self.builder.seal_block(block_then);
+        }
+
+        {
+            self.builder.switch_to_block(block_else);
+
+            // todo: else block
+
+            if !self.is_terminated() {
+                self.builder.ins().jump(block_fallthrough, &[]);
+            }
+
+            self.builder.seal_block(block_else);
+        }
+
+        self.builder.switch_to_block(block_fallthrough);
     }
 
     fn visit_return(&mut self, value: Option<&Expression>) {
