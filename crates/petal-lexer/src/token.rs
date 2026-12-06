@@ -39,6 +39,8 @@ pub enum TokenKind {
     Hyphen,
     Slash,
     Equals,
+    Plus,
+    Asterisk,
 
     Arrow,
 
@@ -62,6 +64,8 @@ impl Display for TokenKind {
             TokenKind::Hyphen => write!(f, "`-`"),
             TokenKind::Slash => write!(f, "`/`"),
             TokenKind::Equals => write!(f, "`=`"),
+            TokenKind::Plus => write!(f, "`+`"),
+            TokenKind::Asterisk => write!(f, "`*`"),
 
             TokenKind::Arrow => write!(f, "`->`"),
 

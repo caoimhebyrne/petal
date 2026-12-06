@@ -1,39 +1,76 @@
 use petal_lexer::{Token, TokenKind};
 
-use crate::{Expression, ExpressionKind, FunctionCall, parser::Parser};
+use crate::{BinaryOperation, Expression, ExpressionKind, FunctionCall, Operator, parser::Parser};
 
 impl Parser<'_, '_> {
-    /// Parse an expression at the parser's current position.
     pub(super) fn parse_expression(&mut self) -> Option<Expression> {
+        self.parse_expression_bp(0)
+    }
+
+    fn parse_expression_bp(&mut self, min_bp: u8) -> Option<Expression> {
+        let mut left = self.parse_primary()?;
+
+        while let Some(kind) = self.nth(0) {
+            // a function call is a post-fix operator, but doesn't fit into the whole "binary operation" concept.
+            if kind == TokenKind::OpenParen {
+                left = self.parse_function_call(left)?;
+                continue;
+            }
+
+            let Some(operator) = Operator::from_token(kind) else {
+                break;
+            };
+
+            let (left_bp, right_bp) = operator.binding_power();
+            if left_bp < min_bp {
+                break;
+            }
+
+            self.next();
+
+            let right = self.parse_expression_bp(right_bp)?;
+            let span = left.span.until(right.span);
+
+            left = self.make_expr(
+                ExpressionKind::BinaryOperation(BinaryOperation {
+                    left: Box::new(left),
+                    operator,
+                    right: Box::new(right),
+                }),
+                span,
+            );
+        }
+
+        Some(left)
+    }
+
+    fn parse_primary(&mut self) -> Option<Expression> {
         let token = self.tokens.get(self.cursor).copied()?;
+        self.next();
 
         match token.kind {
-            TokenKind::Number => self.parse_number(),
+            TokenKind::Number => self.parse_number(token),
 
             TokenKind::Identifier => {
-                self.next();
-
-                if self.is(TokenKind::OpenParen) {
-                    self.parse_function_call(token)
-                } else {
-                    let identifier = token.span.slice(self.source);
-                    Some(self.make_expr(ExpressionKind::IdentifierReference(identifier.to_string()), token.span))
-                }
+                let identifier = token.span.slice(self.source);
+                Some(self.make_expr(ExpressionKind::IdentifierReference(identifier.to_string()), token.span))
             }
 
-            _ => {
-                self.next();
-                self.error(
-                    token.span,
-                    format!("unable to parse expression from token: '{token:?}'"),
-                )
+            TokenKind::OpenParen => {
+                let inner = self.parse_expression()?;
+                self.expect(TokenKind::CloseParen)?;
+                Some(inner)
             }
+
+            _ => self.error(
+                token.span,
+                format!("unable to parse expression from token: '{token:?}'"),
+            ),
         }
     }
 
     /// Parse a number expression at the parser's current position.
-    fn parse_number(&mut self) -> Option<Expression> {
-        let token = self.expect(TokenKind::Number)?;
+    fn parse_number(&mut self, token: Token) -> Option<Expression> {
         let string = token.span.slice(self.source);
 
         let is_float = string.contains('.');
@@ -49,9 +86,7 @@ impl Parser<'_, '_> {
     }
 
     /// Parse a function call expression at the parser's current position.
-    fn parse_function_call(&mut self, identifier_token: Token) -> Option<Expression> {
-        let identifier = identifier_token.span.slice(self.source);
-
+    fn parse_function_call(&mut self, callee: Expression) -> Option<Expression> {
         let (arguments, span) = self.parse_delimited(
             TokenKind::OpenParen,
             TokenKind::CloseParen,
@@ -59,12 +94,14 @@ impl Parser<'_, '_> {
             Self::parse_expression,
         )?;
 
+        let span = callee.span.until(span);
+
         Some(self.make_expr(
             ExpressionKind::FunctionCall(FunctionCall {
-                name: identifier.to_string(),
+                callee: Box::new(callee),
                 arguments,
             }),
-            identifier_token.span.until(span),
+            span,
         ))
     }
 }

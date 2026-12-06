@@ -2,7 +2,7 @@ use cranelift::{
     codegen::ir::{InstBuilder, Value},
     module::Module,
 };
-use petal_ast::{Expression, ExpressionKind};
+use petal_ast::{Expression, ExpressionKind, Operator};
 
 use crate::{Codegen, function::FunctionCodegen};
 
@@ -34,6 +34,20 @@ impl FunctionCodegen<'_> {
 
                 let instruction = self.builder.ins().call(function_reference, &arguments);
                 self.builder.inst_results(instruction)[0]
+            }
+
+            ExpressionKind::BinaryOperation(binary_operation) => {
+                let left = self.visit_expression(&binary_operation.left);
+                let right = self.visit_expression(&binary_operation.right);
+
+                // fixme(codegen): this assumes that all values are integers, which is correct at the moment, but is
+                //                 obviously not a good long-term solution
+                match binary_operation.operator {
+                    Operator::Add => self.builder.ins().iadd(left, right),
+                    Operator::Subtract => self.builder.ins().isub(left, right),
+                    Operator::Multiply => self.builder.ins().imul(left, right),
+                    Operator::Divide => self.builder.ins().sdiv(left, right),
+                }
             }
         }
     }

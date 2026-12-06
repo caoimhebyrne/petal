@@ -4,6 +4,7 @@ use crate::{TypeId, TypeKind, Typechecker};
 
 #[derive(Clone, Copy)]
 pub(super) enum Context {
+    BinaryOperation,
     ReturnValue,
     FunctionArgument,
     VariableValue,
@@ -12,6 +13,9 @@ pub(super) enum Context {
 impl Context {
     fn message(self, expected: TypeKind, found: TypeKind) -> String {
         match self {
+            Self::BinaryOperation => format!(
+                "right side of binary operation is '{found}', which does not match the left side of '{expected}'"
+            ),
             Self::ReturnValue => {
                 format!("cannot return value of type '{found}' from function with return type '{expected}'")
             }
@@ -61,19 +65,26 @@ impl Typechecker {
             }
 
             ExpressionKind::FunctionCall(function_call) => {
+                // todo(type): allow function calls to be done on various types of expressions
+                let ExpressionKind::IdentifierReference(function_name) = &function_call.callee.kind else {
+                    self.error(
+                        function_call.callee.span,
+                        "this expression is not supported as a function callee at the moment",
+                    );
+
+                    return self.result.types.invalid();
+                };
+
                 // fixme(clone): this is ugly
                 let maybe_signature = self
                     .result
                     .function_signatures
                     .values()
-                    .find(|it| it.name == function_call.name)
+                    .find(|it| &it.name == function_name)
                     .cloned();
 
                 let Some(signature) = maybe_signature else {
-                    self.error(
-                        expression.span,
-                        format!("function '{}' does not exist", function_call.name),
-                    );
+                    self.error(expression.span, format!("function '{function_name}' does not exist"));
 
                     // fixme: i don't want to do this here
                     for argument in &function_call.arguments {
@@ -106,6 +117,14 @@ impl Typechecker {
                 }
 
                 signature.return_type
+            }
+
+            ExpressionKind::BinaryOperation(binary_operation) => {
+                // we can infer the expression on the left, and then use that to check it against the expression
+                // on the right
+                let left = self.infer_expression(&binary_operation.left, expected_type);
+                self.check_expression(&binary_operation.right, left, Context::BinaryOperation);
+                left
             }
         }
     }
