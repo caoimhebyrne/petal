@@ -10,6 +10,7 @@ pub struct Statement {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StatementKind {
+    Assignment(AssignmentStatement),
     Expression(Expression),
     If(IfStatement),
     Return(Option<Expression>),
@@ -20,6 +21,12 @@ impl StatementKind {
     pub fn requires_semicolon(&self) -> bool {
         !matches!(self, Self::If(_))
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssignmentStatement {
+    pub target: Expression,
+    pub value: Expression,
 }
 
 /// Declares a variable with an initial value within a block.

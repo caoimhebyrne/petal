@@ -6,6 +6,12 @@ use crate::{Codegen, function::FunctionCodegen};
 impl FunctionCodegen<'_> {
     pub(crate) fn visit_statement(&mut self, statement: &Statement) {
         match &statement.kind {
+            StatementKind::Assignment(assignment) => {
+                let value = self.visit_expression(&assignment.value);
+                let local_id = self.check_result.identifier_locals[&assignment.target.id];
+                self.builder.def_var(self.locals[&local_id], value);
+            }
+
             StatementKind::Expression(expression) => match &expression.kind {
                 ExpressionKind::FunctionCall(function_call) => {
                     self.visit_function_call(expression, function_call);

@@ -1,6 +1,8 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
-use crate::{Block, IfStatement, Statement, StatementKind, VariableDeclarationStatement, parser::Parser};
+use crate::{
+    AssignmentStatement, Block, IfStatement, Statement, StatementKind, VariableDeclarationStatement, parser::Parser,
+};
 
 impl Parser<'_, '_> {
     pub(super) fn parse_statement(&mut self) -> Option<Statement> {
@@ -15,8 +17,21 @@ impl Parser<'_, '_> {
 
             _ => {
                 let expression = self.parse_expression()?;
-                let span = expression.span;
-                self.make_stmt(StatementKind::Expression(expression), span)
+
+                if self.eat(TokenKind::Equals).is_some() {
+                    let value = self.parse_expression()?;
+                    let span = expression.span.until(value.span);
+                    self.make_stmt(
+                        StatementKind::Assignment(AssignmentStatement {
+                            target: expression,
+                            value,
+                        }),
+                        span,
+                    )
+                } else {
+                    let span = expression.span;
+                    self.make_stmt(StatementKind::Expression(expression), span)
+                }
             }
         };
 

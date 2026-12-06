@@ -1,4 +1,4 @@
-use petal_ast::{Statement, StatementKind};
+use petal_ast::{ExpressionKind, Statement, StatementKind};
 
 use crate::{Typechecker, expression::Context};
 
@@ -6,6 +6,17 @@ impl Typechecker {
     /// Checks the types involved in the provided statement.
     pub(super) fn check_statement(&mut self, statement: &Statement) {
         match &statement.kind {
+            StatementKind::Assignment(assignment) => {
+                if !matches!(assignment.target.kind, ExpressionKind::IdentifierReference(_)) {
+                    self.error(assignment.target.span, "cannot assign to this expression");
+                    self.infer_expression(&assignment.value, None);
+                    return;
+                }
+
+                let target_type = self.infer_expression(&assignment.target, None);
+                self.check_expression(&assignment.value, target_type, Context::VariableValue);
+            }
+
             StatementKind::Return(value) => {
                 let return_type = self.return_type.expect("return outside of function body?");
                 match value {
