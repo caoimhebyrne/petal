@@ -35,8 +35,13 @@ pub enum Operator {
     Subtract,
     Multiply,
     Divide,
+
     Equals,
     NotEquals,
+    LessThan,
+    LessThanOrEqualTo,
+    GreaterThan,
+    GreaterThanOrEqualTo,
 }
 
 impl Operator {
@@ -44,8 +49,26 @@ impl Operator {
         match self {
             Self::Add | Self::Subtract => (1, 2),
             Self::Multiply | Self::Divide => (3, 4),
-            Self::Equals | Self::NotEquals => (5, 6),
+
+            Self::Equals
+            | Self::NotEquals
+            | Self::LessThan
+            | Self::LessThanOrEqualTo
+            | Self::GreaterThan
+            | Self::GreaterThanOrEqualTo => (5, 6),
         }
+    }
+
+    pub fn is_comparison(self) -> bool {
+        matches!(
+            self,
+            Self::Equals
+                | Self::NotEquals
+                | Self::LessThan
+                | Self::LessThanOrEqualTo
+                | Self::GreaterThan
+                | Self::GreaterThanOrEqualTo
+        )
     }
 }
 

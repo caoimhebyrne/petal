@@ -49,17 +49,12 @@ impl Parser<'_, '_> {
             TokenKind::Asterisk => Operator::Multiply,
             TokenKind::Slash => Operator::Divide,
 
-            // fixme: TokenKind::DoubleEquals?
-            TokenKind::Equals if self.nth(1) == Some(TokenKind::Equals) => {
-                self.next();
-                Operator::Equals
-            }
-
-            // fixme: TokenKind::NotEquals
-            TokenKind::ExclamationMark if self.nth(1) == Some(TokenKind::Equals) => {
-                self.next();
-                Operator::NotEquals
-            }
+            TokenKind::DoubleEquals => Operator::Equals,
+            TokenKind::NotEquals => Operator::NotEquals,
+            TokenKind::LessThan => Operator::LessThan,
+            TokenKind::LessThanEqualTo => Operator::LessThanOrEqualTo,
+            TokenKind::GreaterThan => Operator::GreaterThan,
+            TokenKind::GreaterThanEqualTo => Operator::GreaterThanOrEqualTo,
 
             _ => return None,
         };

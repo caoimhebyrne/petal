@@ -43,6 +43,12 @@ impl FunctionCodegen<'_> {
                     Operator::Divide => self.builder.ins().sdiv(left, right),
                     Operator::Equals => self.builder.ins().icmp(IntCC::Equal, left, right),
                     Operator::NotEquals => self.builder.ins().icmp(IntCC::NotEqual, left, right),
+                    Operator::LessThan => self.builder.ins().icmp(IntCC::SignedLessThan, left, right),
+                    Operator::LessThanOrEqualTo => self.builder.ins().icmp(IntCC::SignedLessThanOrEqual, left, right),
+                    Operator::GreaterThan => self.builder.ins().icmp(IntCC::SignedGreaterThan, left, right),
+                    Operator::GreaterThanOrEqualTo => {
+                        self.builder.ins().icmp(IntCC::SignedGreaterThanOrEqual, left, right)
+                    }
                 }
             }
         }

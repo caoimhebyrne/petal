@@ -38,11 +38,17 @@ pub enum TokenKind {
     Comma,
     Hyphen,
     Slash,
-    Equals,
     Plus,
     Asterisk,
     ExclamationMark,
+    Equals,
+    GreaterThan,
+    LessThan,
 
+    DoubleEquals,
+    NotEquals,
+    GreaterThanEqualTo,
+    LessThanEqualTo,
     Arrow,
 
     Unknown,
@@ -64,12 +70,18 @@ impl Display for TokenKind {
             TokenKind::Comma => write!(f, "`,`"),
             TokenKind::Hyphen => write!(f, "`-`"),
             TokenKind::Slash => write!(f, "`/`"),
-            TokenKind::Equals => write!(f, "`=`"),
             TokenKind::Plus => write!(f, "`+`"),
             TokenKind::Asterisk => write!(f, "`*`"),
             TokenKind::ExclamationMark => write!(f, "!"),
+            TokenKind::Equals => write!(f, "`=`"),
+            TokenKind::GreaterThan => write!(f, "`>`"),
+            TokenKind::LessThan => write!(f, "`<`"),
 
             TokenKind::Arrow => write!(f, "`->`"),
+            TokenKind::DoubleEquals => write!(f, "`==`"),
+            TokenKind::NotEquals => write!(f, "`!=`"),
+            TokenKind::GreaterThanEqualTo => write!(f, ">="),
+            TokenKind::LessThanEqualTo => write!(f, "<="),
 
             TokenKind::Unknown => write!(f, "unknown token"),
         }

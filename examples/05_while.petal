@@ -1,7 +1,7 @@
 func main() -> i32 {
     foo: i32 = 0;
 
-    while foo != 10 {
+    while foo < 10 {
         foo = foo + 1;
     }
 

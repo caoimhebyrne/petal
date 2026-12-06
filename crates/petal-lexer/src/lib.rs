@@ -63,10 +63,40 @@ impl<'a> Lexer<'a> {
             ':' => TokenKind::Colon,
             ';' => TokenKind::Semicolon,
             ',' => TokenKind::Comma,
-            '=' => TokenKind::Equals,
             '+' => TokenKind::Plus,
             '*' => TokenKind::Asterisk,
-            '!' => TokenKind::ExclamationMark,
+
+            '!' => {
+                if self.cursor.consume_if(|it| it == '!').is_some() {
+                    TokenKind::NotEquals
+                } else {
+                    TokenKind::ExclamationMark
+                }
+            }
+
+            '=' => {
+                if self.cursor.consume_if(|it| it == '=').is_some() {
+                    TokenKind::DoubleEquals
+                } else {
+                    TokenKind::Equals
+                }
+            }
+
+            '>' => {
+                if self.cursor.consume_if(|it| it == '=').is_some() {
+                    TokenKind::GreaterThanEqualTo
+                } else {
+                    TokenKind::GreaterThan
+                }
+            }
+
+            '<' => {
+                if self.cursor.consume_if(|it| it == '=').is_some() {
+                    TokenKind::LessThanEqualTo
+                } else {
+                    TokenKind::LessThan
+                }
+            }
 
             '-' => {
                 if self.cursor.consume_if(|it| it == '>').is_some() {
