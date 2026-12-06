@@ -1,0 +1,14 @@
+func five() -> i32 {
+    return 5;
+}
+
+func double(value: i32) -> i32 {
+    doubled: i32 = value + value;
+    return doubled;
+}
+
+func main() -> i32 {
+    a: i32 = five();
+    b: i32 = double(a);
+    return b;
+}

@@ -1,0 +1,11 @@
+func identity(value: i32) -> i32 {
+    return value;
+}
+
+func second(a: i32, b: i32) -> i32 {
+    return b;
+}
+
+func main() -> i32 {
+    return second(identity(identity(1)), identity(second(2, 3)));
+}

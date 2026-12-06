@@ -1,0 +1,7 @@
+func main() -> i32 {
+    return 1;
+
+    // Statements after a `return` are still type checked, but no code is generated for them.
+    value: i32 = 2;
+    return value;
+}

@@ -1,0 +1,16 @@
+// A void function with an empty body.
+func empty() {}
+
+// A void function with an explicit `return;`.
+func explicit_return() {
+    return;
+}
+
+// A void function that declares a variable, then returns implicitly.
+func implicit_return() {
+    value: i32 = 1;
+}
+
+func main() -> i32 {
+    return 0;
+}

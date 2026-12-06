@@ -1,0 +1,11 @@
+func first(a: i32, b: i32, c: i32) -> i32 {
+    return a;
+}
+
+func last(a: i32, b: i32, c: i32) -> i32 {
+    return c;
+}
+
+func main() -> i32 {
+    return last(1, 2, first(3, 4, 5));
+}

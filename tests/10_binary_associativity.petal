@@ -1,0 +1,9 @@
+func main() -> i32 {
+    // Operators of the same precedence are left-associative: (10 - 3) - 2 = 5.
+    a: i32 = 10 - 3 - 2;
+
+    // (16 / 4) / 2 = 2.
+    b: i32 = 16 / 4 / 2;
+
+    return a + b;
+}

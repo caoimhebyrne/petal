@@ -1,0 +1,11 @@
+// Integer literals take the type that is expected of them, so `3` is an `i8` here.
+func small(value: i8) -> i8 {
+    return value;
+}
+
+func main() -> i32 {
+    a: i8 = 3;
+    b: i8 = small(a);
+    c: i8 = small(4) + b * 2;
+    return 0;
+}
