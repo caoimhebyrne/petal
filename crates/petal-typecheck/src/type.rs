@@ -10,7 +10,10 @@ pub enum TypeKind {
     Void,
 
     /// A signed integer of a certain amount of bits.
-    Integer(u16),
+    SignedInteger(u8),
+
+    /// An unsigned integer of a certain amount of bits.
+    UnsignedInteger(u8),
 
     /// An invalid type.
     Invalid,
@@ -20,7 +23,8 @@ impl Display for TypeKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Void => write!(f, "void"),
-            Self::Integer(bits) => write!(f, "i{bits}"),
+            Self::SignedInteger(bits) => write!(f, "i{bits}"),
+            Self::UnsignedInteger(bits) => write!(f, "u{bits}"),
             Self::Invalid => write!(f, "<invalid>"),
         }
     }

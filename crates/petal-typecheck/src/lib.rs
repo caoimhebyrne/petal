@@ -68,17 +68,23 @@ impl Typechecker {
     }
 
     fn resolve(&mut self, expression: &TypeExpression) -> TypeId {
-        let kind = if expression.name.as_str() == "i32" {
-            TypeKind::Integer(32)
-        } else if expression.name.as_str() == "i8" {
-            TypeKind::Integer(8)
-        } else {
-            self.result.diagnostics.push(Diagnostic::error(
-                expression.span,
-                format!("unknown type: '{}'", expression.name),
-            ));
+        let kind = match expression.name.as_str() {
+            "i8" => TypeKind::SignedInteger(8),
+            "i16" => TypeKind::SignedInteger(16),
+            "i32" => TypeKind::SignedInteger(32),
+            "i64" => TypeKind::SignedInteger(64),
 
-            TypeKind::Invalid
+            "u8" => TypeKind::UnsignedInteger(8),
+            "u16" => TypeKind::UnsignedInteger(16),
+            "u32" => TypeKind::UnsignedInteger(32),
+            "u64" => TypeKind::UnsignedInteger(64),
+
+            "void" => TypeKind::Void,
+
+            _ => {
+                self.error(expression.span, format!("unknown type: '{}'", expression.name));
+                TypeKind::Invalid
+            }
         };
 
         self.result.types.intern(kind)

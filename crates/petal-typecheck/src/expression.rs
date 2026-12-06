@@ -2,6 +2,31 @@ use petal_ast::{Expression, ExpressionKind};
 
 use crate::{TypeId, TypeKind, Typechecker};
 
+const INTEGER_TYPES: [TypeKind; 8] = [
+    TypeKind::UnsignedInteger(8),
+    TypeKind::UnsignedInteger(16),
+    TypeKind::UnsignedInteger(32),
+    TypeKind::UnsignedInteger(64),
+    TypeKind::SignedInteger(8),
+    TypeKind::SignedInteger(16),
+    TypeKind::SignedInteger(32),
+    TypeKind::SignedInteger(64),
+];
+
+fn fits(kind: TypeKind, value: i64) -> bool {
+    match kind {
+        TypeKind::UnsignedInteger(8) => u8::try_from(value).is_ok(),
+        TypeKind::UnsignedInteger(16) => u16::try_from(value).is_ok(),
+        TypeKind::UnsignedInteger(32) => u32::try_from(value).is_ok(),
+        TypeKind::UnsignedInteger(64) => u64::try_from(value).is_ok(),
+        TypeKind::SignedInteger(8) => i8::try_from(value).is_ok(),
+        TypeKind::SignedInteger(16) => i16::try_from(value).is_ok(),
+        TypeKind::SignedInteger(32) => i32::try_from(value).is_ok(),
+        TypeKind::SignedInteger(64) => true,
+        _ => false,
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Context {
     BinaryOperation,
@@ -43,12 +68,24 @@ impl Typechecker {
 
     fn infer_expression_kind(&mut self, expression: &Expression, expected_type: Option<TypeId>) -> TypeId {
         match &expression.kind {
-            ExpressionKind::IntegerLiteral(_) => {
+            ExpressionKind::IntegerLiteral(value) => {
                 let kind = match expected_type.map(|it| self.ty(it)) {
-                    // todo(type): make sure the literal value can actually fit within the expected type's bits
-                    Some(TypeKind::Integer(bits)) => TypeKind::Integer(bits),
-                    // todo(type): infer the size of the integer based on its value.
-                    _ => TypeKind::Integer(32),
+                    // if the value fits in the expected kind, then we will use that
+                    Some(kind) if fits(kind, *value) => kind,
+
+                    // if an intefer type was expected, but the value is just too large, then we report a specific error
+                    // message
+                    Some(kind) if INTEGER_TYPES.contains(&kind) => {
+                        self.error(
+                            expression.span,
+                            format!("integer literal `{value}` does not fit in '{kind}'"),
+                        );
+
+                        return self.result.types.invalid();
+                    }
+
+                    // otherwise, we will pick the best integer type that fits the value
+                    _ => INTEGER_TYPES.into_iter().find(|it| fits(*it, *value)).unwrap(),
                 };
 
                 self.result.types.intern(kind)

@@ -7,7 +7,7 @@
     - [x] As statements (`baz();`)
 - [x] Variable declartions
 - [x] Binary operations
-- [ ] All signed and unsigned integer types
+- [x] All signed and unsigned integer types
 
 ## License
 

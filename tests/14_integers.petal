@@ -1,0 +1,77 @@
+func takes_u8(value: u8) {}
+func takes_u16(value: u16) {}
+func takes_u32(value: u32) {}
+func takes_u64(value: u64) {}
+
+func takes_i8(value: i8) {}
+func takes_i16(value: i16) {}
+func takes_i32(value: i32) {}
+func takes_i64(value: i64) {}
+
+func returns_u8() -> u8 {
+    return 255;
+}
+
+func returns_i64() -> i64 {
+    return 9223372036854775807;
+}
+
+func main() -> i32 {
+    // The smallest non-negative value fits every type.
+    takes_u8(0);
+    takes_u16(0);
+    takes_u32(0);
+    takes_u64(0);
+    takes_i8(0);
+    takes_i16(0);
+    takes_i32(0);
+    takes_i64(0);
+
+    // The largest value of each type.
+    takes_u8(255);
+    takes_u16(65535);
+    takes_u32(4294967295);
+    takes_i8(127);
+    takes_i16(32767);
+    takes_i32(2147483647);
+    takes_i64(9223372036854775807);
+
+    // Integer literals are parsed into an `i64`, so this is the largest `u64` literal that can be written.
+    takes_u64(9223372036854775807);
+
+    // A literal that fits a smaller type can still be used where a larger one is expected.
+    takes_u64(255);
+    takes_i64(127);
+
+    // Variables of each type.
+    a: u8 = 200;
+    b: u16 = 60000;
+    c: u32 = 4000000000;
+    d: u64 = 5000000000;
+    e: i8 = 100;
+    f: i16 = 30000;
+    g: i32 = 2000000000;
+    h: i64 = 5000000000;
+
+    // Variables can be passed to functions taking the same type.
+    takes_u8(a);
+    takes_u16(b);
+    takes_u32(c);
+    takes_u64(d);
+    takes_i8(e);
+    takes_i16(f);
+    takes_i32(g);
+    takes_i64(h);
+
+    // Arithmetic between values of the same type.
+    i: u8 = a + 55;
+    j: u16 = b * 1 - 1;
+    k: i64 = h / 2 + 1;
+    l: u64 = d + d;
+
+    // Function return values of each type.
+    m: u8 = returns_u8();
+    n: i64 = returns_i64();
+
+    return 0;
+}

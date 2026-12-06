@@ -132,7 +132,9 @@ impl Codegen<'_> {
     /// Converts a Petal type into a Cranelift type.
     pub fn type_of(check_result: &TypecheckerResult, id: TypeId) -> Type {
         match check_result.types.get(id) {
-            TypeKind::Integer(bits) => Type::int(*bits).expect("failed to create int type"),
+            TypeKind::SignedInteger(bits) | TypeKind::UnsignedInteger(bits) => {
+                Type::int(u16::from(*bits)).expect("failed to create int type")
+            }
             TypeKind::Void => panic!("unexpected void type"),
             TypeKind::Invalid => panic!("unexpected invalid type"),
         }
