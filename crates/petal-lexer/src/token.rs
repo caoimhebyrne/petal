@@ -79,6 +79,8 @@ impl Display for KeywordKind {
         match self {
             KeywordKind::Func => write!(f, "func"),
             KeywordKind::Return => write!(f, "return"),
+            KeywordKind::True => write!(f, "true"),
+            KeywordKind::False => write!(f, "false"),
         }
     }
 }
@@ -87,6 +89,8 @@ impl Display for KeywordKind {
 pub enum KeywordKind {
     Func,
     Return,
+    True,
+    False,
 }
 
 impl KeywordKind {
@@ -94,6 +98,8 @@ impl KeywordKind {
         Some(match string {
             "func" => KeywordKind::Func,
             "return" => KeywordKind::Return,
+            "true" => KeywordKind::True,
+            "false" => KeywordKind::False,
             _ => return None,
         })
     }

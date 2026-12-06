@@ -11,6 +11,7 @@ pub struct Expression {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExpressionKind {
     BinaryOperation(BinaryOperation),
+    BooleanLiteral(bool),
     IntegerLiteral(i64),
     IdentifierReference(String),
     FunctionCall(FunctionCall),

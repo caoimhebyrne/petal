@@ -54,6 +54,7 @@ impl Typechecker {
             "u32" => TypeKind::UnsignedInteger(32),
             "u64" => TypeKind::UnsignedInteger(64),
 
+            "boolean" => TypeKind::Boolean,
             "void" => TypeKind::Void,
 
             _ => {

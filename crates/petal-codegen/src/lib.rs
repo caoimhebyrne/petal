@@ -135,6 +135,7 @@ impl Codegen<'_> {
             TypeKind::SignedInteger(bits) | TypeKind::UnsignedInteger(bits) => {
                 Type::int(u16::from(*bits)).expect("failed to create int type")
             }
+            TypeKind::Boolean => types::I8,
             TypeKind::Void => panic!("unexpected void type"),
             TypeKind::Invalid => panic!("unexpected invalid type"),
         }

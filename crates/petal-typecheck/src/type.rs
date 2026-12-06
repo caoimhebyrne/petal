@@ -9,6 +9,9 @@ pub enum TypeKind {
     /// The nothing type.
     Void,
 
+    /// A boolean.
+    Boolean,
+
     /// A signed integer of a certain amount of bits.
     SignedInteger(u8),
 
@@ -23,6 +26,7 @@ impl Display for TypeKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Void => write!(f, "void"),
+            Self::Boolean => write!(f, "boolean"),
             Self::SignedInteger(bits) => write!(f, "i{bits}"),
             Self::UnsignedInteger(bits) => write!(f, "u{bits}"),
             Self::Invalid => write!(f, "<invalid>"),
@@ -40,6 +44,9 @@ pub struct Types {
     /// The ID of the built-in [`TypeKind::Void`] type.
     void: TypeId,
 
+    /// The ID of the built-in [`TypeKind::Boolean`] type.
+    boolean: TypeId,
+
     /// The ID of the built-in [`TypeKind::Invalid`] type.
     invalid: TypeId,
 }
@@ -51,10 +58,12 @@ impl Default for Types {
             vec: Vec::new(),
             map: HashMap::new(),
             void: TypeId(0),
+            boolean: TypeId(0),
             invalid: TypeId(0),
         };
 
         types.void = types.intern(TypeKind::Void);
+        types.boolean = types.intern(TypeKind::Boolean);
         types.invalid = types.intern(TypeKind::Invalid);
         types
     }
@@ -64,6 +73,11 @@ impl Types {
     /// Return the ID of the built-in [`TypeKind::Void`] type.
     pub const fn void(&self) -> TypeId {
         self.void
+    }
+
+    /// Return the ID of the built-in [`TypeKind::Boolean`] type.
+    pub const fn boolean(&self) -> TypeId {
+        self.boolean
     }
 
     /// Return the ID of the built-in [`TypeKind::Invalid`] type.

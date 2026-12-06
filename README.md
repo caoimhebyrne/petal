@@ -8,6 +8,11 @@
 - [x] Variable declartions
 - [x] Binary operations
 - [x] All signed and unsigned integer types
+- [x] Boolean type and boolean literals
+- [ ] Control Flow
+    - [ ] If
+        - [ ] Else
+    - [ ] While
 
 ## License
 

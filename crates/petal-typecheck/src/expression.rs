@@ -163,6 +163,8 @@ impl Typechecker {
                 self.check_expression(&binary_operation.right, left, Context::BinaryOperation);
                 left
             }
+
+            ExpressionKind::BooleanLiteral(_) => self.result.types.boolean(),
         }
     }
 }

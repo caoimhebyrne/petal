@@ -1,4 +1,4 @@
-use petal_lexer::{Token, TokenKind};
+use petal_lexer::{KeywordKind, Token, TokenKind};
 use petal_span::Span;
 
 use crate::{BinaryOperation, Expression, ExpressionKind, FunctionCall, Operator, parser::Parser};
@@ -56,6 +56,14 @@ impl Parser<'_, '_> {
             TokenKind::Identifier => {
                 let identifier = token.span.slice(self.source);
                 Some(self.make_expr(ExpressionKind::IdentifierReference(identifier.to_string()), token.span))
+            }
+
+            TokenKind::Keyword(KeywordKind::True) => {
+                Some(self.make_expr(ExpressionKind::BooleanLiteral(true), token.span))
+            }
+
+            TokenKind::Keyword(KeywordKind::False) => {
+                Some(self.make_expr(ExpressionKind::BooleanLiteral(false), token.span))
             }
 
             TokenKind::OpenParen => {

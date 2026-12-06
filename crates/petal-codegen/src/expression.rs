@@ -15,6 +15,12 @@ impl FunctionCodegen<'_> {
                 self.builder.ins().iconst(r#type, *value)
             }
 
+            ExpressionKind::BooleanLiteral(value) => {
+                let type_id = self.check_result.expression_types[&expression.id];
+                let r#type = Codegen::type_of(self.check_result, type_id);
+                self.builder.ins().iconst(r#type, i64::from(*value))
+            }
+
             ExpressionKind::IdentifierReference(_) => {
                 let local_id = self.check_result.identifier_locals[&expression.id];
                 self.builder.use_var(self.locals[&local_id])

@@ -1,0 +1,3 @@
+func test(value: boolean) -> boolean {
+    return true;
+}
