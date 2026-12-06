@@ -28,9 +28,7 @@ impl Typechecker {
                 // the type of the value must match the variable's type
                 let variable_type = self.resolve(&variable_declaration.r#type);
                 self.check_expression(&variable_declaration.value, variable_type, Context::VariableValue);
-
-                let scope = self.scope.as_mut().expect("variable declaration outside of a scope?");
-                scope.declare_variable(variable_declaration.name.clone(), variable_declaration.local_id);
+                self.declare_local(variable_declaration.name.clone(), variable_declaration.local_id);
 
                 self.result
                     .local_types

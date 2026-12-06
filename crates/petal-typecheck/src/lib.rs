@@ -8,39 +8,16 @@ pub use self::{signature::*, r#type::*};
 
 mod definition;
 mod expression;
+mod scope;
 mod signature;
 mod statement;
 mod r#type;
 
 #[derive(Default)]
-struct Scope {
-    /// The variables defined in this scope (by name).
-    variables: HashMap<String, LocalId>,
-}
-
-impl Scope {
-    /// Declares a variable.
-    /// This function will return `false` if the variable is already declared.
-    pub fn declare_variable(&mut self, name: String, local_id: LocalId) -> bool {
-        if self.variables.contains_key(&name) {
-            return false;
-        }
-
-        self.variables.insert(name, local_id);
-        true
-    }
-
-    /// Returns the [`TypeId`] for the variable with the provided name.
-    pub fn get_variable_local_id(&self, name: &str) -> Option<&LocalId> {
-        self.variables.get(name)
-    }
-}
-
-#[derive(Default)]
 struct Typechecker {
     pub result: TypecheckerResult,
     return_type: Option<TypeId>,
-    scope: Option<Scope>,
+    scopes: Vec<scope::Scope>,
 }
 
 impl Typechecker {
@@ -52,19 +29,17 @@ impl Typechecker {
     }
 
     fn check_block(&mut self, block: &Block, signature: &Signature) {
-        let mut scope = Scope::default();
+        self.push_scope();
 
         for parameter in &signature.parameters {
-            scope.declare_variable(parameter.name.clone(), parameter.local_id);
+            self.declare_local(parameter.name.clone(), parameter.local_id);
         }
-
-        self.scope = Some(scope);
 
         for statement in &block.statements {
             self.check_statement(statement);
         }
 
-        self.scope = None;
+        self.pop_scope();
     }
 
     fn resolve(&mut self, expression: &TypeExpression) -> TypeId {
