@@ -1,5 +1,4 @@
 use petal_lexer::{KeywordKind, Token, TokenKind};
-use petal_span::Span;
 
 use crate::{BinaryOperation, Expression, ExpressionKind, FunctionCall, Operator, parser::Parser};
 
@@ -14,8 +13,7 @@ impl Parser<'_, '_> {
         while let Some(kind) = self.nth(0) {
             // a function call is a post-fix operator, but doesn't fit into the whole "binary operation" concept.
             if kind == TokenKind::OpenParen {
-                let (function_call, span) = self.parse_function_call(left)?;
-                left = self.make_expr(ExpressionKind::FunctionCall(function_call), span);
+                left = self.parse_function_call(left)?;
                 continue;
             }
 
@@ -121,7 +119,7 @@ impl Parser<'_, '_> {
     }
 
     /// Parse a function call expression at the parser's current position.
-    pub(super) fn parse_function_call(&mut self, callee: Expression) -> Option<(FunctionCall, Span)> {
+    pub(super) fn parse_function_call(&mut self, callee: Expression) -> Option<Expression> {
         let (arguments, span) = self.parse_delimited(
             TokenKind::OpenParen,
             TokenKind::CloseParen,
@@ -131,11 +129,11 @@ impl Parser<'_, '_> {
 
         let span = callee.span.until(span);
 
-        Some((
-            FunctionCall {
+        Some(self.make_expr(
+            ExpressionKind::FunctionCall(FunctionCall {
                 callee: Box::new(callee),
                 arguments,
-            },
+            }),
             span,
         ))
     }
