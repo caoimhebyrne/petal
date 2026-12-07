@@ -7,7 +7,7 @@ repository.workspace = true
 version.workspace = true
 
 [dependencies]
-cranelift = { version = "0.137.0", features = ["module", "native", "object"] }
+cranelift = { version = "0.138.1", features = ["module", "native", "object"] }
 petal-ast.workspace = true
 petal-diagnostic.workspace = true
 petal-typecheck.workspace = true
