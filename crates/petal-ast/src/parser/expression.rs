@@ -17,7 +17,7 @@ impl Parser<'_, '_> {
                 continue;
             }
 
-            let Some(operator) = self.parse_binary_operator() else {
+            let Some(operator) = self.peek_binary_operator() else {
                 break;
             };
 
@@ -25,6 +25,8 @@ impl Parser<'_, '_> {
             if left_bp < min_bp {
                 break;
             }
+
+            self.next();
 
             let right = self.parse_expression_bp(right_bp)?;
             let span = left.span.until(right.span);
@@ -42,7 +44,7 @@ impl Parser<'_, '_> {
         Some(left)
     }
 
-    fn parse_binary_operator(&mut self) -> Option<Operator> {
+    fn peek_binary_operator(&self) -> Option<Operator> {
         let operator = match self.nth(0)? {
             TokenKind::Plus => Operator::Add,
             TokenKind::Hyphen => Operator::Subtract,
@@ -58,8 +60,6 @@ impl Parser<'_, '_> {
 
             _ => return None,
         };
-
-        self.next();
 
         Some(operator)
     }
