@@ -91,6 +91,8 @@ impl Codegen<'_> {
 
                 self.func_ids.insert(function.id, id);
             }
+
+            DefinitionKind::Type(_) => todo!(),
         }
     }
 
@@ -124,6 +126,8 @@ impl Codegen<'_> {
 
                 self.module.clear_context(&mut self.context);
             }
+
+            DefinitionKind::Type(_) => todo!(),
         }
     }
 }

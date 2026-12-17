@@ -1,0 +1,9 @@
+type Foo = struct {
+    a: i32,
+    b: i32
+};
+
+func main() -> i32 {
+    // foo: Foo = { .a = 4, .b = 5 };
+    // return foo.a + foo.b;
+}

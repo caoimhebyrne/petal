@@ -98,6 +98,8 @@ impl Display for KeywordKind {
             KeywordKind::If => write!(f, "if"),
             KeywordKind::Else => write!(f, "else"),
             KeywordKind::While => write!(f, "while"),
+            KeywordKind::Type => write!(f, "type"),
+            KeywordKind::Struct => write!(f, "struct"),
         }
     }
 }
@@ -111,6 +113,8 @@ pub enum KeywordKind {
     If,
     Else,
     While,
+    Type,
+    Struct,
 }
 
 impl KeywordKind {
@@ -123,6 +127,8 @@ impl KeywordKind {
             "if" => KeywordKind::If,
             "else" => KeywordKind::Else,
             "while" => KeywordKind::While,
+            "type" => KeywordKind::Type,
+            "struct" => KeywordKind::Struct,
             _ => return None,
         })
     }

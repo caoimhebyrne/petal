@@ -1,17 +1,20 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
-use crate::{Block, Definition, DefinitionKind, FunctionDefinition, FunctionParameter, TypeExpression, parser::Parser};
+use crate::{
+    Block, Definition, DefinitionKind, FunctionDefinition, FunctionParameter, StructureTypeDefinition,
+    StructureTypeField, TypeDefinition, TypeDefinitionKind, TypeExpression, parser::Parser,
+};
 
 impl Parser<'_, '_> {
     /// Return the definition at the parser's current position, advancing its cursor.
     pub fn parse_definition(&mut self) -> Option<Definition> {
-        // we peek at the current token to see if there's anything left to parse. if we've reached the end of the file,
-        // then we can just return up.
-        let _ = self.nth(0)?;
+        let token = self.tokens.get(self.cursor).copied()?;
+        match &token.kind {
+            TokenKind::Keyword(KeywordKind::Func) => self.parse_function(),
+            TokenKind::Keyword(KeywordKind::Type) => self.parse_type(),
 
-        // TODO: If `None` is returned from this, we should consume tokens until we reach a token that is valid for a
-        //       definition (i.e. in this case, another `func` keyword).
-        self.parse_function()
+            _ => self.error(token.span, format!("unable to parse definition from token: {token:?}")),
+        }
     }
 
     /// Parse a function definition at the parser's current position.
@@ -76,5 +79,48 @@ impl Parser<'_, '_> {
             self.parse_delimited(TokenKind::OpenBrace, TokenKind::CloseBrace, None, Self::parse_statement)?;
 
         Some(Block { statements, span })
+    }
+
+    fn parse_type(&mut self) -> Option<Definition> {
+        let type_token = self.expect(TokenKind::Keyword(KeywordKind::Type))?;
+
+        let name = self.expect(TokenKind::Identifier)?.span.slice(self.source).to_string();
+
+        self.expect(TokenKind::Equals)?;
+
+        let kind = self.parse_structure_type()?;
+
+        let semicolon_token = self.expect(TokenKind::Semicolon)?;
+
+        Some(Definition {
+            kind: DefinitionKind::Type(TypeDefinition { name, kind }),
+            span: type_token.span.until(semicolon_token.span),
+        })
+    }
+
+    fn parse_structure_type(&mut self) -> Option<TypeDefinitionKind> {
+        self.expect(TokenKind::Keyword(KeywordKind::Struct))?;
+
+        let (fields, _) = self.parse_delimited(
+            TokenKind::OpenBrace,
+            TokenKind::CloseBrace,
+            Some(TokenKind::Comma),
+            Self::parse_structure_type_field,
+        )?;
+
+        Some(TypeDefinitionKind::Structure(StructureTypeDefinition { fields }))
+    }
+
+    fn parse_structure_type_field(&mut self) -> Option<StructureTypeField> {
+        let name_token = self.expect(TokenKind::Identifier)?;
+        let name = name_token.span.slice(self.source).to_string();
+
+        self.expect(TokenKind::Colon)?;
+
+        let r#type = self.parse_type_expression()?;
+
+        let span = name_token.span.until(r#type.span);
+
+        Some(StructureTypeField { name, r#type, span })
     }
 }

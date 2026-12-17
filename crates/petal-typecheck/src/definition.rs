@@ -34,6 +34,8 @@ impl Typechecker {
 
                 self.result.function_signatures.insert(function.id, signature);
             }
+
+            DefinitionKind::Type(_) => todo!(),
         }
     }
 
@@ -58,6 +60,8 @@ impl Typechecker {
                     self.error(span, "function is missing a return statement");
                 }
             }
+
+            DefinitionKind::Type(_) => todo!(),
         }
     }
 }

@@ -11,6 +11,7 @@ pub struct Definition {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DefinitionKind {
     Function(FunctionDefinition),
+    Type(TypeDefinition),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,4 +56,27 @@ impl FunctionId {
     pub const fn index(self) -> usize {
         self.0 as usize
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeDefinition {
+    pub name: String,
+    pub kind: TypeDefinitionKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypeDefinitionKind {
+    Structure(StructureTypeDefinition),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructureTypeDefinition {
+    pub fields: Vec<StructureTypeField>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructureTypeField {
+    pub name: String,
+    pub r#type: TypeExpression,
+    pub span: Span,
 }
