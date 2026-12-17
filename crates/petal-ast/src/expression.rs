@@ -55,15 +55,15 @@ pub enum Operator {
 impl Operator {
     pub fn binding_power(self) -> (u8, u8) {
         match self {
-            Self::Add | Self::Subtract => (1, 2),
-            Self::Multiply | Self::Divide => (3, 4),
+            Self::Add | Self::Subtract => (3, 4),
+            Self::Multiply | Self::Divide => (5, 6),
 
             Self::Equals
             | Self::NotEquals
             | Self::LessThan
             | Self::LessThanOrEqualTo
             | Self::GreaterThan
-            | Self::GreaterThanOrEqualTo => (5, 6),
+            | Self::GreaterThanOrEqualTo => (1, 2),
         }
     }
 
