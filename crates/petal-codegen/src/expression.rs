@@ -51,6 +51,8 @@ impl FunctionCodegen<'_> {
                     }
                 }
             }
+
+            ExpressionKind::StructureInitialization(_) => todo!(),
         }
     }
 

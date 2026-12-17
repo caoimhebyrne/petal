@@ -172,6 +172,43 @@ impl Typechecker {
             }
 
             ExpressionKind::BooleanLiteral(_) => self.result.types.boolean(),
+
+            ExpressionKind::StructureInitialization(structure_initialization) => {
+                // a structure initialization can only be done when the expected type maps to a structure type.
+                let Some(expected_type_id) = expected_type else {
+                    self.error(
+                        expression.span,
+                        "unable to check structure initialization expression without an expected type id",
+                    );
+                    return self.result.types.invalid();
+                };
+
+                let expected_type_kind = self.result.types.get(expected_type_id);
+                let TypeKind::Structure(structure_id) = *expected_type_kind else {
+                    self.error(expression.span, format!("unable to check structure initialization expression when the expected type is '{expected_type_kind}'"));
+                    return self.result.types.invalid();
+                };
+
+                // the structure initialization must assign a value to every field in the structure.
+                let structure = self.result.types.get_structure(structure_id).clone(); // fixme: clone
+
+                for field in &structure.fields {
+                    let Some(field_value) = structure_initialization.fields.get(&field.name) else {
+                        self.error(
+                            expression.span,
+                            format!(
+                                "structure field '{}' missing from initialization expression",
+                                field.name
+                            ),
+                        );
+                        continue;
+                    };
+
+                    self.check_expression(field_value, field.r#type, Context::VariableValue);
+                }
+
+                expected_type_id
+            }
         }
     }
 }

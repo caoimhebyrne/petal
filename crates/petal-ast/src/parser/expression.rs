@@ -1,6 +1,8 @@
 use petal_lexer::{KeywordKind, Token, TokenKind};
 
-use crate::{BinaryOperation, Expression, ExpressionKind, FunctionCall, Operator, parser::Parser};
+use crate::{
+    BinaryOperation, Expression, ExpressionKind, FunctionCall, Operator, StructureInitialization, parser::Parser,
+};
 
 impl Parser<'_, '_> {
     pub(super) fn parse_expression(&mut self) -> Option<Expression> {
@@ -76,6 +78,8 @@ impl Parser<'_, '_> {
                 Some(self.make_expr(ExpressionKind::IdentifierReference(identifier.to_string()), token.span))
             }
 
+            TokenKind::OpenBrace => self.parse_structure_initialization(),
+
             TokenKind::Keyword(KeywordKind::True) => {
                 Some(self.make_expr(ExpressionKind::BooleanLiteral(true), token.span))
             }
@@ -111,6 +115,38 @@ impl Parser<'_, '_> {
         };
 
         Some(self.make_expr(ExpressionKind::IntegerLiteral(int), token.span))
+    }
+
+    fn parse_structure_initialization(&mut self) -> Option<Expression> {
+        self.cursor -= 1;
+
+        let (fields, span) = self.parse_delimited(
+            TokenKind::OpenBrace,
+            TokenKind::CloseBrace,
+            Some(TokenKind::Comma),
+            Self::parse_structure_initialization_field,
+        )?;
+
+        Some(self.make_expr(
+            ExpressionKind::StructureInitialization(StructureInitialization {
+                // fixme: the intermediate vec is kinda wasteful
+                fields: fields.into_iter().collect(),
+            }),
+            span,
+        ))
+    }
+
+    fn parse_structure_initialization_field(&mut self) -> Option<(String, Expression)> {
+        self.expect(TokenKind::Period)?;
+
+        let name_token = self.expect(TokenKind::Identifier)?;
+        let name = name_token.span.slice(self.source).to_string();
+
+        self.expect(TokenKind::Equals)?;
+
+        let value = self.parse_expression()?;
+
+        Some((name, value))
     }
 
     /// Parse a function call expression at the parser's current position.

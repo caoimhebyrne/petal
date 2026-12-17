@@ -125,6 +125,15 @@ impl Types {
     /// # Panics
     ///
     /// This function will panic if the [`StructureId`] was not produced by this [`Types`].
+    pub fn get_structure(&self, structure_id: StructureId) -> &Structure {
+        self.structures
+            .get(structure_id.0 as usize)
+            .expect("structure id does not have an associated definition")
+    }
+
+    /// # Panics
+    ///
+    /// This function will panic if the [`StructureId`] was not produced by this [`Types`].
     pub fn get_structure_mut(&mut self, structure_id: StructureId) -> &mut Structure {
         self.structures
             .get_mut(structure_id.0 as usize)
@@ -176,13 +185,13 @@ impl Types {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Structure {
     pub name: String,
     pub fields: Vec<StructureField>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct StructureField {
     pub name: String,
     pub r#type: TypeId,

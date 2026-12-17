@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use petal_span::Span;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +16,7 @@ pub enum ExpressionKind {
     IntegerLiteral(i64),
     IdentifierReference(String),
     FunctionCall(FunctionCall),
+    StructureInitialization(StructureInitialization),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +30,11 @@ pub struct BinaryOperation {
     pub left: Box<Expression>,
     pub operator: Operator,
     pub right: Box<Expression>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructureInitialization {
+    pub fields: HashMap<String, Expression>,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]

@@ -44,6 +44,7 @@ pub enum TokenKind {
     Equals,
     GreaterThan,
     LessThan,
+    Period,
 
     DoubleEquals,
     NotEquals,
@@ -76,6 +77,7 @@ impl Display for TokenKind {
             TokenKind::Equals => write!(f, "`=`"),
             TokenKind::GreaterThan => write!(f, "`>`"),
             TokenKind::LessThan => write!(f, "`<`"),
+            TokenKind::Period => write!(f, "."),
 
             TokenKind::Arrow => write!(f, "`->`"),
             TokenKind::DoubleEquals => write!(f, "`==`"),

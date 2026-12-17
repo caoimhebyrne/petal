@@ -108,6 +108,8 @@ impl<'a> Lexer<'a> {
 
             '/' => TokenKind::Slash,
 
+            '.' => TokenKind::Period,
+
             char if Self::is_identifier_start(char) => {
                 self.cursor.consume_while(Self::is_identifier);
                 TokenKind::Identifier
