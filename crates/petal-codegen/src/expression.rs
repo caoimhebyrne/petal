@@ -1,10 +1,11 @@
 use cranelift::{
-    codegen::ir::{InstBuilder, Value, condcodes::IntCC},
+    codegen::ir::{InstBuilder, StackSlotData, StackSlotKind, Type, Value, condcodes::IntCC},
     module::Module,
 };
 use petal_ast::{Expression, ExpressionKind, FunctionCall, Operator};
+use petal_typecheck::TypeKind;
 
-use crate::{Codegen, function::FunctionCodegen};
+use crate::{Codegen, function::FunctionCodegen, layout::Layout};
 
 impl FunctionCodegen<'_> {
     pub(super) fn visit_expression(&mut self, expression: &Expression) -> Value {
@@ -52,7 +53,38 @@ impl FunctionCodegen<'_> {
                 }
             }
 
-            ExpressionKind::StructureInitialization(_) => todo!(),
+            ExpressionKind::StructureInitialization(structure_initialization) => {
+                let type_id = self.check_result.expression_types[&expression.id];
+                let type_kind = self.check_result.types.get(type_id);
+
+                let TypeKind::Structure(structure_id) = *type_kind else {
+                    panic!(
+                        "expected a structure type kind for structure initialization expression, but got: '{type_kind}'"
+                    )
+                };
+
+                let structure = self.check_result.types.get_structure(structure_id);
+
+                let layout = Layout::of(&self.check_result.types, type_id);
+
+                let stack_slot_data = StackSlotData::new(StackSlotKind::ExplicitSlot, layout.size, 0);
+
+                let stack_slot = self.builder.create_sized_stack_slot(stack_slot_data);
+
+                let pointer_type = self.module.target_config().pointer_type();
+
+                let stack_addr = self.builder.ins().stack_addr(pointer_type, stack_slot, 0);
+
+                for (field, offset) in structure.fields.iter().zip(&layout.offsets) {
+                    let value = self.visit_expression(&structure_initialization.fields[&field.name]);
+
+                    self.builder
+                        .ins()
+                        .stack_store(pointer_type, value, stack_slot, offset.cast_signed());
+                }
+
+                stack_addr
+            }
         }
     }
 
