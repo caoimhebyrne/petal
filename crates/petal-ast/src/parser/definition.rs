@@ -93,7 +93,11 @@ impl Parser<'_, '_> {
         let semicolon_token = self.expect(TokenKind::Semicolon)?;
 
         Some(Definition {
-            kind: DefinitionKind::Type(TypeDefinition { name, kind }),
+            kind: DefinitionKind::Type(TypeDefinition {
+                id: self.create_type_definition_id(),
+                name,
+                kind,
+            }),
             span: type_token.span.until(semicolon_token.span),
         })
     }

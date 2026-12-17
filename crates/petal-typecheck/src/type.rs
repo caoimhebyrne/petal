@@ -5,6 +5,9 @@ use std::{collections::HashMap, fmt::Display};
 pub struct TypeId(u32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct StructureId(u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TypeKind {
     /// The nothing type.
     Void,
@@ -18,6 +21,8 @@ pub enum TypeKind {
     /// An unsigned integer of a certain amount of bits.
     UnsignedInteger(u8),
 
+    Structure(StructureId),
+
     /// An invalid type.
     Invalid,
 }
@@ -29,6 +34,7 @@ impl Display for TypeKind {
             Self::Boolean => write!(f, "boolean"),
             Self::SignedInteger(bits) => write!(f, "i{bits}"),
             Self::UnsignedInteger(bits) => write!(f, "u{bits}"),
+            Self::Structure(id) => write!(f, "structure `{}`", id.0),
             Self::Invalid => write!(f, "<invalid>"),
         }
     }
@@ -37,9 +43,12 @@ impl Display for TypeKind {
 pub struct Types {
     /// For lookup from [`TypeId`] -> [`TypeKind`].
     vec: Vec<TypeKind>,
+    structures: Vec<Structure>,
 
     /// For lookup from [`TypeKind`] -> [`TypeId`].
     map: HashMap<TypeKind, TypeId>,
+
+    named: HashMap<String, TypeId>,
 
     /// The ID of the built-in [`TypeKind::Void`] type.
     void: TypeId,
@@ -56,6 +65,8 @@ impl Default for Types {
     fn default() -> Self {
         let mut types = Self {
             vec: Vec::new(),
+            structures: Vec::new(),
+            named: HashMap::new(),
             map: HashMap::new(),
             void: TypeId(0),
             boolean: TypeId(0),
@@ -96,6 +107,54 @@ impl Types {
             .expect("type id does not have an associated kind")
     }
 
+    /// Retrieves the [`TypeKind`] for a type by its name.
+    pub fn get_by_name(&self, name: &str) -> Option<TypeId> {
+        self.named.get(name).copied()
+    }
+
+    /// Sets the name for a [`TypeId`], returning false if a type with the provided name already exists.
+    pub fn set_name(&mut self, name: String, id: TypeId) -> bool {
+        if self.named.contains_key(&name) {
+            return false;
+        }
+
+        self.named.insert(name, id);
+        true
+    }
+
+    /// # Panics
+    ///
+    /// This function will panic if the [`StructureId`] was not produced by this [`Types`].
+    pub fn get_structure_mut(&mut self, structure_id: StructureId) -> &mut Structure {
+        self.structures
+            .get_mut(structure_id.0 as usize)
+            .expect("structure id does not have an associated definition")
+    }
+
+    /// # Panics
+    ///
+    /// This function will panic if more than [`u32::MAX`] structures are created.
+    pub fn add_structure(&mut self, structure: Structure) -> Option<TypeId> {
+        // if another type already exists with the name, then we should not add it.
+        if self.get_by_name(&structure.name).is_some() {
+            return None;
+        }
+
+        let structure_name = structure.name.clone();
+
+        // otherwise, we can add the structure to the vec after allocating its id.
+        let structure_id = StructureId(u32::try_from(self.structures.len()).expect("too many structures"));
+        self.structures.push(structure);
+
+        // then, we can assign the name to the type
+        let type_id = self.intern(TypeKind::Structure(structure_id));
+        if !self.set_name(structure_name, type_id) {
+            return None;
+        }
+
+        Some(type_id)
+    }
+
     /// Return a [`TypeId`] for the provided [`TypeKind`].
     ///
     /// If the [`TypeKind`] has already been passed to this function, then its existing type ID will be returned.
@@ -115,4 +174,16 @@ impl Types {
         self.map.insert(kind, id);
         id
     }
+}
+
+#[derive(Debug)]
+pub struct Structure {
+    pub name: String,
+    pub fields: Vec<StructureField>,
+}
+
+#[derive(Debug)]
+pub struct StructureField {
+    pub name: String,
+    pub r#type: TypeId,
 }

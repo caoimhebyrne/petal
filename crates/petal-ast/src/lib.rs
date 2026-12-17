@@ -29,6 +29,9 @@ pub struct ParseResult {
     /// The number of functions that the parser created.
     pub function_count: u32,
 
+    /// The number of type definitions that the parser allocated.
+    pub type_definition_count: u32,
+
     /// The number of locals that the parser allocated.
     pub locals_count: u32,
 }
@@ -53,6 +56,7 @@ pub fn parse(source: &str, tokens: Vec<Token>) -> ParseResult {
 
     result.expression_count = parser.expression_id;
     result.function_count = parser.function_id;
+    result.type_definition_count = parser.type_definition_id;
     result.locals_count = parser.local_id;
     result
 }

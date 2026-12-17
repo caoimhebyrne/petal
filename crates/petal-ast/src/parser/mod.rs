@@ -2,7 +2,10 @@ use petal_diagnostic::Diagnostic;
 use petal_lexer::{Token, TokenKind};
 use petal_span::Span;
 
-use crate::{Expression, ExpressionId, ExpressionKind, FunctionId, LocalId, Statement, StatementKind, TypeExpression};
+use crate::{
+    Expression, ExpressionId, ExpressionKind, FunctionId, LocalId, Statement, StatementKind, TypeDefinitionId,
+    TypeExpression,
+};
 
 mod definition;
 mod expression;
@@ -22,6 +25,9 @@ pub(super) struct Parser<'a, 'd> {
     /// The ID of the next function that is going to be allocated by the parser.
     pub function_id: u32,
 
+    /// The ID of the next type definition that is going to be allocated by the parser.
+    pub type_definition_id: u32,
+
     /// The ID of the next local that is going to be allocated by the parser.
     pub local_id: u32,
 }
@@ -36,6 +42,7 @@ impl<'a, 'd> Parser<'a, 'd> {
             diagnostics,
             expression_id: 0,
             function_id: 0,
+            type_definition_id: 0,
             local_id: 0,
         }
     }
@@ -69,6 +76,12 @@ impl<'a, 'd> Parser<'a, 'd> {
     fn create_func_id(&mut self) -> FunctionId {
         let id = FunctionId(self.function_id);
         self.function_id += 1;
+        id
+    }
+
+    fn create_type_definition_id(&mut self) -> TypeDefinitionId {
+        let id = TypeDefinitionId(self.type_definition_id);
+        self.type_definition_id += 1;
         id
     }
 }

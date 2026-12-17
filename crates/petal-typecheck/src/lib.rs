@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use petal_ast::{Block, ExpressionId, FunctionId, LocalId, ParseResult, Statement, StatementKind, TypeExpression};
+use petal_ast::{
+    Block, ExpressionId, FunctionId, LocalId, ParseResult, Statement, StatementKind, TypeDefinitionId, TypeExpression,
+};
 use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
 use petal_span::Span;
 
@@ -63,7 +65,11 @@ impl Typechecker {
             "boolean" => TypeKind::Boolean,
             "void" => TypeKind::Void,
 
-            _ => {
+            name => {
+                if let Some(id) = self.result.types.get_by_name(name) {
+                    return id;
+                }
+
                 self.error(expression.span, format!("unknown type: '{}'", expression.name));
                 TypeKind::Invalid
             }
@@ -92,6 +98,7 @@ pub struct TypecheckerResult {
     // todo: hashmap overwrites on insert, we should have a thin layer around it so that we can assert an error to
     //       catch bugs, because an insert should only happen for a given key once.
     pub expression_types: HashMap<ExpressionId, TypeId>,
+    pub type_definitions: HashMap<TypeDefinitionId, TypeId>,
     pub function_signatures: HashMap<FunctionId, Signature>,
     // todo: resolution or something? an expression either has a function call, or an identifier binding, and it cannot
     //       be both, so two maps is wasteful.

@@ -1,6 +1,6 @@
-use petal_ast::{Definition, DefinitionKind};
+use petal_ast::{Definition, DefinitionKind, TypeDefinitionKind};
 
-use crate::{Parameter, Signature, Typechecker};
+use crate::{Parameter, Signature, Structure, StructureField, TypeKind, Typechecker};
 
 impl Typechecker {
     pub(super) fn declare_definition(&mut self, definition: &Definition) {
@@ -35,7 +35,27 @@ impl Typechecker {
                 self.result.function_signatures.insert(function.id, signature);
             }
 
-            DefinitionKind::Type(_) => todo!(),
+            DefinitionKind::Type(r#type) => {
+                match r#type.kind {
+                    TypeDefinitionKind::Structure(_) => {
+                        // we won't resolve any types within the definition, we'll wait until we check the definition
+                        // in the next pass.
+                        let structure = Structure {
+                            name: r#type.name.clone(),
+                            fields: Vec::new(),
+                        };
+
+                        let Some(type_id) = self.result.types.add_structure(structure) else {
+                            return self.error(
+                                definition.span,
+                                format!("another type exists with the name '{}'", r#type.name),
+                            );
+                        };
+
+                        self.result.type_definitions.insert(r#type.id, type_id);
+                    }
+                }
+            }
         }
     }
 
@@ -61,7 +81,43 @@ impl Typechecker {
                 }
             }
 
-            DefinitionKind::Type(_) => todo!(),
+            DefinitionKind::Type(r#type) => {
+                // fixme(clone): bad
+                let type_id = self.result.type_definitions[&r#type.id];
+
+                match &r#type.kind {
+                    TypeDefinitionKind::Structure(structure_definition) => {
+                        // the type kind should refer to a structure definition
+                        let TypeKind::Structure(structure_id) = *self.result.types.get(type_id) else {
+                            return self.error(
+                                definition.span,
+                                "type definition's id did not return a structure type kind?",
+                            );
+                        };
+
+                        let fields = structure_definition
+                            .fields
+                            .iter()
+                            .map(|it| {
+                                let r#type = self.resolve(&it.r#type);
+                                StructureField {
+                                    name: it.name.clone(),
+                                    r#type,
+                                }
+                            })
+                            .collect();
+
+                        let structure = self.result.types.get_structure_mut(structure_id);
+
+                        debug_assert!(
+                            structure.fields.is_empty(),
+                            "tried to check a structure definition, but it already has fields?"
+                        );
+
+                        structure.fields = fields;
+                    }
+                }
+            }
         }
     }
 }

@@ -60,8 +60,19 @@ impl FunctionId {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeDefinition {
+    pub id: TypeDefinitionId,
     pub name: String,
     pub kind: TypeDefinitionKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TypeDefinitionId(pub(crate) u32);
+
+impl TypeDefinitionId {
+    /// Return the index of this ID, for use in tables indexed by [`TypeDefinitionId`].
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

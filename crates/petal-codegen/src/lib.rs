@@ -92,7 +92,8 @@ impl Codegen<'_> {
                 self.func_ids.insert(function.id, id);
             }
 
-            DefinitionKind::Type(_) => todo!(),
+            // type definitions are handled when their defined types are used
+            DefinitionKind::Type(_) => {}
         }
     }
 
@@ -127,7 +128,8 @@ impl Codegen<'_> {
                 self.module.clear_context(&mut self.context);
             }
 
-            DefinitionKind::Type(_) => todo!(),
+            // type definitions are handled when their defined types are used
+            DefinitionKind::Type(_) => {}
         }
     }
 }
@@ -140,6 +142,7 @@ impl Codegen<'_> {
                 Type::int(u16::from(*bits)).expect("failed to create int type")
             }
             TypeKind::Boolean => types::I8,
+            TypeKind::Structure(_) => panic!("unexpected structure type"),
             TypeKind::Void => panic!("unexpected void type"),
             TypeKind::Invalid => panic!("unexpected invalid type"),
         }
