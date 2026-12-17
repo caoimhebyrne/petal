@@ -5,7 +5,7 @@ use cranelift::{
     native, object,
     prelude::*,
 };
-use petal_ast::{Definition, FunctionId};
+use petal_ast::{Definition, DefinitionKind, FunctionId};
 use petal_typecheck::{TypeId, TypeKind, TypecheckerResult};
 
 use crate::function::FunctionCodegen;
@@ -68,8 +68,8 @@ impl Codegen<'_> {
 
 impl Codegen<'_> {
     fn declare_definition(&mut self, definition: &Definition) {
-        match definition {
-            Definition::Function(function) => {
+        match &definition.kind {
+            DefinitionKind::Function(function) => {
                 let function_signature = &self.check_result.function_signatures[&function.id];
 
                 let mut signature = self.module.make_signature();
@@ -96,8 +96,8 @@ impl Codegen<'_> {
 
     /// Visits a top level definition in a program.
     fn visit_definition(&mut self, definition: &Definition) {
-        match definition {
-            Definition::Function(function) => {
+        match &definition.kind {
+            DefinitionKind::Function(function) => {
                 let id = self.func_ids[&function.id];
                 self.context.func.signature = self.module.declarations().get_function_decl(id).signature.clone();
 

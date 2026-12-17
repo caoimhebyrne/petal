@@ -1,11 +1,11 @@
-use petal_ast::Definition;
+use petal_ast::{Definition, DefinitionKind};
 
 use crate::{Parameter, Signature, Typechecker};
 
 impl Typechecker {
     pub(super) fn declare_definition(&mut self, definition: &Definition) {
-        match definition {
-            Definition::Function(function) => {
+        match &definition.kind {
+            DefinitionKind::Function(function) => {
                 let parameters: Vec<Parameter> = function
                     .parameters
                     .iter()
@@ -38,8 +38,8 @@ impl Typechecker {
     }
 
     pub(super) fn check_definition(&mut self, definition: &Definition) {
-        match definition {
-            Definition::Function(function) => {
+        match &definition.kind {
+            DefinitionKind::Function(function) => {
                 debug_assert!(
                     self.return_type.is_none(),
                     "tried to check a function definition, but the last one did not clean up properly"
@@ -54,7 +54,7 @@ impl Typechecker {
 
                 let returns_value = !self.types_match(signature.return_type, self.result.types.void());
                 if returns_value && !function.body.statements.iter().any(Self::always_returns) {
-                    let span = function.return_type.as_ref().map_or(function.span, |it| it.span);
+                    let span = function.return_type.as_ref().map_or(definition.span, |it| it.span);
                     self.error(span, "function is missing a return statement");
                 }
             }

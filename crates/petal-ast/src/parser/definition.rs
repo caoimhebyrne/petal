@@ -1,6 +1,6 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
-use crate::{Block, Definition, FunctionDefinition, FunctionParameter, TypeExpression, parser::Parser};
+use crate::{Block, Definition, DefinitionKind, FunctionDefinition, FunctionParameter, TypeExpression, parser::Parser};
 
 impl Parser<'_, '_> {
     /// Return the definition at the parser's current position, advancing its cursor.
@@ -11,11 +11,11 @@ impl Parser<'_, '_> {
 
         // TODO: If `None` is returned from this, we should consume tokens until we reach a token that is valid for a
         //       definition (i.e. in this case, another `func` keyword).
-        self.parse_function().map(Definition::Function)
+        self.parse_function()
     }
 
     /// Parse a function definition at the parser's current position.
-    fn parse_function(&mut self) -> Option<FunctionDefinition> {
+    fn parse_function(&mut self) -> Option<Definition> {
         // The first token must be a the func keyword.
         let keyword_token = self.expect(TokenKind::Keyword(KeywordKind::Func))?;
 
@@ -58,12 +58,14 @@ impl Parser<'_, '_> {
         let body = self.parse_block()?;
         let span = keyword_token.span.until(body.span);
 
-        Some(FunctionDefinition {
-            id: self.create_func_id(),
-            name: name_token.span.slice(self.source).to_string(),
-            parameters,
-            return_type,
-            body,
+        Some(Definition {
+            kind: DefinitionKind::Function(FunctionDefinition {
+                id: self.create_func_id(),
+                name: name_token.span.slice(self.source).to_string(),
+                parameters,
+                return_type,
+                body,
+            }),
             span,
         })
     }

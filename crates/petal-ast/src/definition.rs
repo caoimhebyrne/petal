@@ -2,22 +2,17 @@ use petal_span::Span;
 
 use crate::{LocalId, TypeExpression, statement::Block};
 
-/// The different kinds of top-level definitions in the language.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Definition {
+pub struct Definition {
+    pub kind: DefinitionKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DefinitionKind {
     Function(FunctionDefinition),
 }
 
-impl Definition {
-    /// Return the [`Span`] that this [`Definition`] covers.
-    pub fn span(&self) -> Span {
-        match self {
-            Definition::Function(function_definition) => function_definition.span,
-        }
-    }
-}
-
-/// A function definition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionDefinition {
     /// A unique ID for the function definition.
@@ -34,9 +29,6 @@ pub struct FunctionDefinition {
 
     /// The body of the function.
     pub body: Block,
-
-    /// The [`Span`] that the function definition covers.
-    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
