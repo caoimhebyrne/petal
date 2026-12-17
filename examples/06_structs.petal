@@ -3,7 +3,7 @@ type Foo = struct {
     b: i32
 };
 
-func foo() {
+func foo(foo: Foo) {
     // foo: Foo = { .a = 4, .b = 5 };
     // return foo.a + foo.b;
 }

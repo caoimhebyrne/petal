@@ -29,7 +29,7 @@ impl FunctionCodegen<'_> {
         let signature = &check_result.function_signatures[&function.id];
 
         for (index, parameter) in signature.parameters.iter().enumerate() {
-            let r#type = Codegen::type_of(check_result, parameter.r#type);
+            let r#type = Codegen::type_of(self.module, check_result, parameter.r#type);
             let variable = self.builder.declare_var(r#type);
             let value = self.builder.block_params(entry_block)[index];
             self.builder.def_var(variable, value);

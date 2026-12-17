@@ -75,12 +75,12 @@ impl Codegen<'_> {
                 let mut signature = self.module.make_signature();
 
                 for parameter in &function_signature.parameters {
-                    let r#type = Self::type_of(self.check_result, parameter.r#type);
+                    let r#type = Self::type_of(&self.module, self.check_result, parameter.r#type);
                     signature.params.push(AbiParam::new(r#type));
                 }
 
                 if function_signature.return_type != self.check_result.types.void() {
-                    let return_type = Self::type_of(self.check_result, function_signature.return_type);
+                    let return_type = Self::type_of(&self.module, self.check_result, function_signature.return_type);
                     signature.returns.push(AbiParam::new(return_type));
                 }
 
@@ -136,13 +136,13 @@ impl Codegen<'_> {
 
 impl Codegen<'_> {
     /// Converts a Petal type into a Cranelift type.
-    pub fn type_of(check_result: &TypecheckerResult, id: TypeId) -> Type {
+    pub fn type_of(module: &object::ObjectModule, check_result: &TypecheckerResult, id: TypeId) -> Type {
         match check_result.types.get(id) {
             TypeKind::SignedInteger(bits) | TypeKind::UnsignedInteger(bits) => {
                 Type::int(u16::from(*bits)).expect("failed to create int type")
             }
             TypeKind::Boolean => types::I8,
-            TypeKind::Structure(_) => panic!("unexpected structure type"),
+            TypeKind::Structure(_) => module.target_config().pointer_type(),
             TypeKind::Void => panic!("unexpected void type"),
             TypeKind::Invalid => panic!("unexpected invalid type"),
         }
