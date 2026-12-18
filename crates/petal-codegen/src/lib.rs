@@ -12,6 +12,7 @@ use petal_typecheck::{TypeId, TypeKind, Types};
 use crate::function::FunctionCodegen;
 
 mod function;
+mod layout;
 
 struct Codegen<'a> {
     cranelift_function_ids: HashMap<FunctionId, FuncId>,
@@ -65,7 +66,7 @@ impl Codegen<'_> {
             TypeKind::Boolean => types::I8,
             TypeKind::Pointer(_) => self.module.target_config().pointer_type(),
 
-            TypeKind::Structure(_) => todo!("structure type"),
+            TypeKind::Structure(_) => unreachable!("structure cannot be used as a value type"),
             TypeKind::Void => unreachable!("void cannot be used as a value type"),
             TypeKind::Invalid => unreachable!("encountered invalid type kind"),
         }

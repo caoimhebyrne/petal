@@ -166,8 +166,7 @@ impl IrFunctionBuilder<'_> {
                         .insert(variable_declaration.local_id, IrLocal::StackVariable(stack_variable_id));
 
                     // Then, we can insert the initial value for the declaration into the stack slot.
-                    let initial_value_id = self.visit_expression(&variable_declaration.value);
-                    self.emit_void_instruction(InstructionKind::Store(stack_address, initial_value_id));
+                    self.visit_expression_and_store_into(stack_address, &variable_declaration.value);
                 }
 
                 StatementKind::Assignment(assignment) => {
@@ -345,7 +344,33 @@ impl IrFunctionBuilder<'_> {
                 self.emit_instruction(expression_type, InstructionKind::IntegerConstant(i64::from(*value)))
             }
 
-            ExpressionKind::StructureInitialization(_) => todo!("structure initialization not implemented"),
+            ExpressionKind::StructureInitialization(_) => {
+                unreachable!("structure initialization can only be reached from visit_expression_and_store_into")
+            }
+        }
+    }
+
+    fn visit_expression_and_store_into(&mut self, address: ValueId, expression: &Expression) {
+        if let ExpressionKind::StructureInitialization(initialization) = &expression.kind {
+            let type_id = self.typechecker_result.expression_types[&expression.id];
+
+            let TypeKind::Structure(structure_id) = *self.typechecker_result.types.get(type_id) else {
+                unreachable!("structure initialization must have a structure type")
+            };
+
+            let structure = self.typechecker_result.types.get_structure(structure_id).clone();
+
+            for (index, field) in structure.fields.iter().enumerate() {
+                let pointer_type = self.typechecker_result.types.intern(TypeKind::Pointer(field.r#type));
+
+                let field_address =
+                    self.emit_instruction(pointer_type, InstructionKind::FieldAddress { base: address, index });
+
+                self.visit_expression_and_store_into(field_address, &initialization.fields[&field.name]);
+            }
+        } else {
+            let value = self.visit_expression(expression);
+            self.emit_void_instruction(InstructionKind::Store(address, value));
         }
     }
 

@@ -14,6 +14,10 @@ pub struct Instruction {
 pub enum InstructionKind {
     IntegerConstant(i64),
     StackAddress(StackVariableId),
+    FieldAddress {
+        base: ValueId,
+        index: usize,
+    },
     Load(ValueId), // must be of a pointer type
     Store(ValueId /* must be of a pointer type */, ValueId),
     Arithmetic {
@@ -60,6 +64,8 @@ impl Display for InstructionKind {
 
                 write!(f, ")")
             }
+
+            Self::FieldAddress { base, index } => write!(f, "field-address {base}: {index}"),
         }
     }
 }

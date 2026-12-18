@@ -11,7 +11,10 @@ use petal_ir::{
 };
 use petal_typecheck::TypeKind;
 
-use crate::Codegen;
+use crate::{
+    Codegen,
+    layout::{Layout, StructureLayout},
+};
 
 pub(super) struct FunctionCodegen<'c, 't> {
     /// A map of IR block ID to the codegen block reference.
@@ -49,12 +52,12 @@ impl<'c, 't> FunctionCodegen<'c, 't> {
 impl FunctionCodegen<'_, '_> {
     pub fn build(mut self) {
         for (stack_variable_id, stack_variable_type_id) in self.function.stack_variables.iter() {
-            let stack_variable_type = self.codegen.type_of(*stack_variable_type_id);
+            let stack_variable_type_layout = Layout::new(self.codegen.types, *stack_variable_type_id);
 
             let stack_slot_data = StackSlotData::new(
                 StackSlotKind::ExplicitSlot,
-                stack_variable_type.bytes(),
-                u8::try_from(stack_variable_type.bytes().trailing_zeros()).expect("alignment is too large"),
+                stack_variable_type_layout.size,
+                u8::try_from(stack_variable_type_layout.alignment.trailing_zeros()).expect("alignment is too large"),
             );
 
             let stack_slot = self.builder.create_sized_stack_slot(stack_slot_data);
@@ -221,6 +224,26 @@ impl FunctionCodegen<'_, '_> {
                 let stack_slot = self.variables[stack_variable_id];
 
                 self.builder.ins().stack_addr(self.codegen.pointer_type, stack_slot, 0)
+            }
+
+            InstructionKind::FieldAddress { base, index } => {
+                let base_pointer_type_id = self.function.values[*base];
+
+                let TypeKind::Pointer(inner_type_id) = *self.codegen.types.get(base_pointer_type_id) else {
+                    unreachable!("the base of a field address must be a pointer")
+                };
+
+                let TypeKind::Structure(structure_id) = *self.codegen.types.get(inner_type_id) else {
+                    unreachable!("the base of a field address must point to a structure")
+                };
+
+                let structure = self.codegen.types.get_structure(structure_id);
+
+                let layout = StructureLayout::new(self.codegen.types, structure);
+                let offset = i64::from(layout.offsets[*index]);
+                let base_pointer = self.values[base];
+
+                self.builder.ins().iadd_imm_u(base_pointer, offset)
             }
         };
 
