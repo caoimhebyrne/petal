@@ -23,7 +23,7 @@ jobs:
         run: cargo fmt --check
 
       - name: Build
-        run: cargo build --release
+        run: cargo build
 
       - name: Run unit tests
         run: cargo test
