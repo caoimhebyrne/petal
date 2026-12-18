@@ -1,0 +1,29 @@
+// exit: 0
+
+// 200 does not fit in an i8, so it would be negative if these were treated as signed integers.
+func main() -> i32 {
+    large: u8 = 200;
+    small: u8 = 100;
+
+    if large < small {
+        return 1;
+    }
+
+    if large <= small {
+        return 2;
+    }
+
+    if small > large {
+        return 3;
+    }
+
+    if small >= large {
+        return 4;
+    }
+
+    if large / 2 != 100 {
+        return 5;
+    }
+
+    return 0;
+}

@@ -1,3 +1,5 @@
+// exit: 5
+
 func main() -> i32 {
     // `*` and `/` bind tighter than `+` and `-`, so this is 5 + 2 - ((1 * 4) / 2) = 5.
     return 5 + 2 - 1 * 4 / 2;

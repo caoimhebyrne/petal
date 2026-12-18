@@ -1,3 +1,5 @@
+// exit: 1
+
 // `main` calls `later` before `later` has been defined in the file.
 func main() -> i32 {
     return later();

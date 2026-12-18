@@ -1,0 +1,86 @@
+// exit: 0
+
+func assign_in_branches(value: i32) -> i32 {
+    result: i32 = 0;
+
+    if value > 10 {
+        result = 1;
+    } else {
+        result = 2;
+    }
+
+    return result;
+}
+
+// Only one of the branches returns, the other must continue after the `if`.
+func return_in_then(value: i32) -> i32 {
+    result: i32 = 0;
+
+    if value > 10 {
+        return 1;
+    } else {
+        result = 2;
+    }
+
+    return result + 1;
+}
+
+func return_in_else(value: i32) -> i32 {
+    result: i32 = 0;
+
+    if value > 10 {
+        result = 1;
+    } else {
+        return 5;
+    }
+
+    return result + 1;
+}
+
+func return_in_both(value: i32) -> i32 {
+    if value > 10 {
+        return 1;
+    } else {
+        return 2;
+    }
+
+    // This is never reached, but the typechecker requires a `return` at the end of the function.
+    return 255;
+}
+
+// Each check returns a different value if it fails, zero means that all of them passed.
+func main() -> i32 {
+    if assign_in_branches(11) != 1 {
+        return 1;
+    }
+
+    if assign_in_branches(10) != 2 {
+        return 2;
+    }
+
+    if return_in_then(11) != 1 {
+        return 3;
+    }
+
+    if return_in_then(10) != 3 {
+        return 4;
+    }
+
+    if return_in_else(11) != 2 {
+        return 5;
+    }
+
+    if return_in_else(10) != 5 {
+        return 6;
+    }
+
+    if return_in_both(11) != 1 {
+        return 7;
+    }
+
+    if return_in_both(10) != 2 {
+        return 8;
+    }
+
+    return 0;
+}

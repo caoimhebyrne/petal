@@ -1,3 +1,5 @@
+// exit: 10
+
 func five() -> i32 {
     return 5;
 }

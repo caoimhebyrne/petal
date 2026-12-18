@@ -1,3 +1,5 @@
+// exit: 2
+
 func pick(a: i32, b: i32,) -> i32 {
     return b;
 }

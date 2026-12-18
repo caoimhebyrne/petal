@@ -1,3 +1,5 @@
+// exit: 0
+
 // Integer literals take the type that is expected of them, so `3` is an `i8` here.
 func small(value: i8) -> i8 {
     return value;

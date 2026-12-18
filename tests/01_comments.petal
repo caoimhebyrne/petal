@@ -1,3 +1,5 @@
+// exit: 1
+
 // A comment before a definition.
 func main() -> i32 { // A comment after an opening brace.
     // A comment on its own line.

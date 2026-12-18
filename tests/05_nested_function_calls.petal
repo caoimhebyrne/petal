@@ -1,3 +1,5 @@
+// exit: 3
+
 func identity(value: i32) -> i32 {
     return value;
 }

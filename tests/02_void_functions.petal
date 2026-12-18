@@ -1,3 +1,5 @@
+// exit: 0
+
 // A void function with an empty body.
 func empty() {}
 

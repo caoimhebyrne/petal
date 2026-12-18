@@ -1,3 +1,5 @@
+// exit: 0
+
 func takes_u8(value: u8) {}
 func takes_u16(value: u16) {}
 func takes_u32(value: u32) {}

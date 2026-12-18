@@ -1,3 +1,5 @@
+// exit: 0
+
 func foo() {
     return;
 }
