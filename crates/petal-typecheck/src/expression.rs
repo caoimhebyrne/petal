@@ -68,6 +68,7 @@ impl Typechecker {
         type_id
     }
 
+    #[allow(clippy::too_many_lines)]
     fn infer_expression_kind(&mut self, expression: &Expression, expected_type: Option<TypeId>) -> TypeId {
         match &expression.kind {
             ExpressionKind::IntegerLiteral(value) => {

@@ -1,0 +1,14 @@
+[package]
+name = "petal-ir"
+
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[dependencies]
+petal-ast.workspace = true
+petal-typecheck.workspace = true
+
+[lints]
+workspace = true

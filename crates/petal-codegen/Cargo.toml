@@ -8,8 +8,8 @@ version.workspace = true
 
 [dependencies]
 cranelift = { version = "0.138.1", features = ["module", "native", "object"] }
-petal-ast.workspace = true
 petal-diagnostic.workspace = true
+petal-ir.workspace = true
 petal-typecheck.workspace = true
 
 [lints]

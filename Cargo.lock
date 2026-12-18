@@ -496,6 +496,7 @@ dependencies = [
  "petal-ast",
  "petal-codegen",
  "petal-diagnostic",
+ "petal-ir",
  "petal-lexer",
  "petal-typecheck",
  "tempfile",
@@ -506,8 +507,8 @@ name = "petal-codegen"
 version = "0.1.0"
 dependencies = [
  "cranelift",
- "petal-ast",
  "petal-diagnostic",
+ "petal-ir",
  "petal-typecheck",
 ]
 
@@ -516,6 +517,14 @@ name = "petal-diagnostic"
 version = "0.1.0"
 dependencies = [
  "petal-span",
+]
+
+[[package]]
+name = "petal-ir"
+version = "0.1.0"
+dependencies = [
+ "petal-ast",
+ "petal-typecheck",
 ]
 
 [[package]]

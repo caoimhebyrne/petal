@@ -27,6 +27,12 @@ pub enum TypeKind {
     Invalid,
 }
 
+impl TypeKind {
+    pub fn is_signed_integer(&self) -> bool {
+        matches!(self, TypeKind::SignedInteger(_))
+    }
+}
+
 impl Display for TypeKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
