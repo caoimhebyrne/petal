@@ -171,8 +171,6 @@ impl IrFunctionBuilder<'_> {
                 }
 
                 StatementKind::Assignment(assignment) => {
-                    let value_id = self.visit_expression(&assignment.value);
-
                     // todo(ir): it will not always be a local, but this is the case right now at least.
                     let local_id = self.typechecker_result.identifier_locals[&assignment.target.id];
                     let IrLocal::StackVariable(stack_variable_id) = self.locals[&local_id] else {
@@ -187,6 +185,8 @@ impl IrFunctionBuilder<'_> {
 
                     let stack_address =
                         self.emit_instruction(stack_pointer_type, InstructionKind::StackAddress(stack_variable_id));
+
+                    let value_id = self.visit_expression(&assignment.value);
 
                     self.emit_void_instruction(InstructionKind::Store(stack_address, value_id));
                 }
