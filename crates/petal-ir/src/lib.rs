@@ -12,7 +12,7 @@ use petal_typecheck::TypecheckerResult;
 use crate::{id_vec::Id, lower::IrFunctionBuilder};
 pub use crate::{instruction::*, print::*, program::*};
 
-pub fn lower(typechecker_result: &TypecheckerResult, definitions: &[Definition]) -> Program {
+pub fn lower(typechecker_result: &mut TypecheckerResult, definitions: &[Definition]) -> Program {
     let mut program = Program::default();
 
     let functions: Vec<&FunctionDefinition> = definitions

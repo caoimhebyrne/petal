@@ -9,21 +9,12 @@ pub struct StructureId(u32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TypeKind {
-    /// The nothing type.
     Void,
-
-    /// A boolean.
     Boolean,
-
-    /// A signed integer of a certain amount of bits.
+    Pointer(TypeId),
     SignedInteger(u8),
-
-    /// An unsigned integer of a certain amount of bits.
     UnsignedInteger(u8),
-
     Structure(StructureId),
-
-    /// An invalid type.
     Invalid,
 }
 
@@ -38,6 +29,7 @@ impl Display for TypeKind {
         match self {
             Self::Void => write!(f, "void"),
             Self::Boolean => write!(f, "boolean"),
+            Self::Pointer(_) => write!(f, "pointer (?)"),
             Self::SignedInteger(bits) => write!(f, "i{bits}"),
             Self::UnsignedInteger(bits) => write!(f, "u{bits}"),
             Self::Structure(id) => write!(f, "structure `{}`", id.0),

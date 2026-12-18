@@ -75,14 +75,14 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let check_result = petal_typecheck::check(&parse_result);
+    let mut check_result = petal_typecheck::check(&parse_result);
 
     print_diagnostics(&source, &args.file_path, &check_result.diagnostics);
     if !check_result.can_continue() {
         return ExitCode::FAILURE;
     }
 
-    let ir_program = petal_ir::lower(&check_result, &parse_result.definitions);
+    let ir_program = petal_ir::lower(&mut check_result, &parse_result.definitions);
     if args.dump_ir {
         println!("=== petal ir");
         println!("{}", petal_ir::ProgramPrinter {

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use petal_ast::{
     Expression, ExpressionKind, FunctionCall, FunctionDefinition, LocalId, Operator, Statement, StatementKind,
 };
-use petal_typecheck::{TypeId, TypecheckerResult};
+use petal_typecheck::{TypeId, TypeKind, TypecheckerResult};
 
 use crate::{
     ArithmethicOperation, Block, BlockId, Comparison, Function, FunctionId, Instruction, InstructionKind,
@@ -27,7 +27,7 @@ pub(super) struct IrFunctionBuilder<'a> {
     locals: HashMap<LocalId, IrLocal>,
 
     /// The result of the typechecker that ran before the IR lowering process.
-    typechecker_result: &'a TypecheckerResult,
+    typechecker_result: &'a mut TypecheckerResult,
 }
 
 #[allow(dead_code)] // todo: remove
@@ -40,7 +40,7 @@ impl<'a> IrFunctionBuilder<'a> {
     pub fn new(
         function_definition: &'a FunctionDefinition,
         function_ids: &'a HashMap<petal_ast::FunctionId, FunctionId>,
-        typechecker_result: &'a TypecheckerResult,
+        typechecker_result: &'a mut TypecheckerResult,
     ) -> Self {
         let signature = &typechecker_result.function_signatures[&function_definition.id];
 
@@ -157,13 +157,17 @@ impl IrFunctionBuilder<'_> {
                     let value_type_id = self.typechecker_result.local_types[&variable_declaration.local_id];
                     let stack_variable_id = self.function.stack_variables.push(value_type_id);
 
+                    let stack_pointer_type = self.typechecker_result.types.intern(TypeKind::Pointer(value_type_id));
+                    let stack_address =
+                        self.emit_instruction(stack_pointer_type, InstructionKind::StackAddress(stack_variable_id));
+
                     // The local for the variable can be referenced by its ID anywhere in the function.
                     self.locals
                         .insert(variable_declaration.local_id, IrLocal::StackVariable(stack_variable_id));
 
                     // Then, we can insert the initial value for the declaration into the stack slot.
                     let initial_value_id = self.visit_expression(&variable_declaration.value);
-                    self.emit_void_instruction(InstructionKind::Store(stack_variable_id, initial_value_id));
+                    self.emit_void_instruction(InstructionKind::Store(stack_address, initial_value_id));
                 }
 
                 StatementKind::Assignment(assignment) => {
@@ -175,7 +179,16 @@ impl IrFunctionBuilder<'_> {
                         unreachable!("cannot assign to a parameter")
                     };
 
-                    self.emit_void_instruction(InstructionKind::Store(stack_variable_id, value_id));
+                    let stack_variable_type = self.function.stack_variables[stack_variable_id];
+                    let stack_pointer_type = self
+                        .typechecker_result
+                        .types
+                        .intern(TypeKind::Pointer(stack_variable_type));
+
+                    let stack_address =
+                        self.emit_instruction(stack_pointer_type, InstructionKind::StackAddress(stack_variable_id));
+
+                    self.emit_void_instruction(InstructionKind::Store(stack_address, value_id));
                 }
 
                 StatementKind::Expression(expression) => match &expression.kind {
@@ -269,7 +282,16 @@ impl IrFunctionBuilder<'_> {
                 match self.locals[&local_id] {
                     IrLocal::StackVariable(stack_variable_id) => {
                         let stack_variable_type_id = self.function.stack_variables[stack_variable_id];
-                        self.emit_instruction(stack_variable_type_id, InstructionKind::Load(stack_variable_id))
+
+                        let pointer_type_id = self
+                            .typechecker_result
+                            .types
+                            .intern(TypeKind::Pointer(stack_variable_type_id));
+
+                        let stack_address =
+                            self.emit_instruction(pointer_type_id, InstructionKind::StackAddress(stack_variable_id));
+
+                        self.emit_instruction(stack_variable_type_id, InstructionKind::Load(stack_address))
                     }
 
                     IrLocal::Value(value_id) => value_id,

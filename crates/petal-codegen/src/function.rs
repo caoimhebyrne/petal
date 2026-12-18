@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use cranelift::{
-    codegen::ir::{self, InstBuilder, StackSlot, StackSlotData, StackSlotKind, Value, condcodes::IntCC},
+    codegen::ir::{self, InstBuilder, MemFlagsData, StackSlot, StackSlotData, StackSlotKind, Value, condcodes::IntCC},
     frontend::FunctionBuilder,
     module::Module,
 };
@@ -114,22 +114,20 @@ impl FunctionCodegen<'_, '_> {
                 self.builder.ins().iconst(value_type, *value)
             }
 
-            InstructionKind::Load(stack_variable_id) => {
-                let stack_variable_type = self.codegen.type_of(self.function.stack_variables[*stack_variable_id]);
-                let stack_slot = self.variables[stack_variable_id];
+            InstructionKind::Load(pointer_value_id) => {
+                let value_type = maybe_value_type.expect("load must have a value type");
+                let pointer_value = self.values[pointer_value_id];
 
                 self.builder
                     .ins()
-                    .stack_load(self.codegen.pointer_type, stack_variable_type, stack_slot, 0)
+                    .load(value_type, MemFlagsData::new(), pointer_value, 0)
             }
 
-            InstructionKind::Store(stack_variable_id, value_id) => {
-                let stack_slot = self.variables[stack_variable_id];
+            InstructionKind::Store(pointer_value_id, value_id) => {
+                let pointer_value = self.values[pointer_value_id];
                 let value = self.values[value_id];
 
-                self.builder
-                    .ins()
-                    .stack_store(self.codegen.pointer_type, value, stack_slot, 0);
+                self.builder.ins().store(MemFlagsData::new(), value, pointer_value, 0);
 
                 return;
             }
@@ -217,6 +215,12 @@ impl FunctionCodegen<'_, '_> {
                 } else {
                     return;
                 }
+            }
+
+            InstructionKind::StackAddress(stack_variable_id) => {
+                let stack_slot = self.variables[stack_variable_id];
+
+                self.builder.ins().stack_addr(self.codegen.pointer_type, stack_slot, 0)
             }
         };
 

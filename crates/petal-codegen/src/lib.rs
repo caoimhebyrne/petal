@@ -63,6 +63,7 @@ impl Codegen<'_> {
             }
 
             TypeKind::Boolean => types::I8,
+            TypeKind::Pointer(_) => self.module.target_config().pointer_type(),
 
             TypeKind::Structure(_) => todo!("structure type"),
             TypeKind::Void => unreachable!("void cannot be used as a value type"),

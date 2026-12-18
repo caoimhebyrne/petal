@@ -13,8 +13,9 @@ pub struct Instruction {
 #[derive(Debug)]
 pub enum InstructionKind {
     IntegerConstant(i64),
-    Load(StackVariableId),
-    Store(StackVariableId, ValueId),
+    StackAddress(StackVariableId),
+    Load(ValueId), // must be of a pointer type
+    Store(ValueId /* must be of a pointer type */, ValueId),
     Arithmetic {
         operation: ArithmethicOperation,
         left: ValueId,
@@ -35,8 +36,9 @@ impl Display for InstructionKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::IntegerConstant(value) => write!(f, "{value}"),
-            Self::Load(stack_variable_id) => write!(f, "load {stack_variable_id}"),
-            Self::Store(stack_variable_id, value_id) => write!(f, "store {value_id}, {stack_variable_id}"),
+            Self::StackAddress(stack_variable_id) => write!(f, "stack-address {stack_variable_id}"),
+            Self::Load(address) => write!(f, "load {address}"),
+            Self::Store(address, value_id) => write!(f, "store {value_id}, {address}"),
             Self::Arithmetic { operation, left, right } => write!(f, "arithmetic.{operation} {left}, {right}"),
 
             Self::Compare {
