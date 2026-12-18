@@ -25,5 +25,8 @@ jobs:
       - name: Build
         run: cargo build --release
 
-      - name: Run tests
+      - name: Run unit tests
         run: cargo test
+
+      - name: Run integration tests
+        run: python3 ./tests/run.py
