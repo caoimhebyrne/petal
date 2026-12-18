@@ -26,11 +26,14 @@ pub(super) struct IrFunctionBuilder<'a> {
     /// A map of AST local ID to its representation in IR.
     locals: HashMap<LocalId, IrLocal>,
 
+    /// Set when the current function returns a structrure.
+    /// The value ID should be a pointer to the structure, and the type ID is the structure's types.
+    sret: Option<(ValueId, TypeId)>,
+
     /// The result of the typechecker that ran before the IR lowering process.
     typechecker_result: &'a mut TypecheckerResult,
 }
 
-#[allow(dead_code)] // todo: remove
 enum IrLocal {
     Value(ValueId),
     StackVariable(StackVariableId),
@@ -50,6 +53,7 @@ impl<'a> IrFunctionBuilder<'a> {
             function_definition,
             function_ids,
             locals: HashMap::default(),
+            sret: None,
             typechecker_result,
         }
     }
@@ -105,6 +109,21 @@ impl IrFunctionBuilder<'_> {
             .push(Instruction { kind, result: None });
     }
 
+    /// Allocates a new stack variable, returning its ID and its address.
+    fn emit_stack_variable(&mut self, type_id: TypeId) -> (StackVariableId, ValueId) {
+        let stack_variable_id = self.function.stack_variables.push(type_id);
+        let pointer_type = self.typechecker_result.types.intern(TypeKind::Pointer(type_id));
+        let address = self.emit_instruction(pointer_type, InstructionKind::StackAddress(stack_variable_id));
+        (stack_variable_id, address)
+    }
+
+    /// Returns the address of a field within the structure at the `base` address.
+    /// `type_id` is the type of the field itself, the returned value is a pointer to it.
+    fn emit_field_address(&mut self, base: ValueId, index: usize, type_id: TypeId) -> ValueId {
+        let pointer_type = self.typechecker_result.types.intern(TypeKind::Pointer(type_id));
+        self.emit_instruction(pointer_type, InstructionKind::FieldAddress { base, index })
+    }
+
     fn terminate_current_block(&mut self, terminator: Terminator) {
         let block = self.current_block_mut();
         if block.terminator.is_some() {
@@ -125,8 +144,38 @@ impl IrFunctionBuilder<'_> {
 
         // Before we enter the block of the function, we need to collect the parameters as values.
         let mut inputs: Vec<ValueId> = Vec::with_capacity(signature.parameters.len());
+
+        // Functions that return a structure have an additional first parameter, the sret.
+        let return_type_kind = self.typechecker_result.types.get(signature.return_type);
+        if matches!(return_type_kind, TypeKind::Structure(_)) {
+            let pointer_type_id = self
+                .typechecker_result
+                .types
+                .intern(TypeKind::Pointer(signature.return_type));
+
+            let value_id = self.function.values.push(pointer_type_id);
+            inputs.push(value_id);
+            self.sret = Some((value_id, signature.return_type));
+
+            // the return type is now void
+            self.function.return_type_id = self.typechecker_result.types.void();
+        }
+
         for parameter in &signature.parameters {
-            let value_id = self.function.values.push(parameter.r#type);
+            // The AST contains value types of structures, but we don't deal with that in the IR. Any structures
+            // now become pointers to the structure type.
+            let type_id = if matches!(
+                self.typechecker_result.types.get(parameter.r#type),
+                TypeKind::Structure(_)
+            ) {
+                self.typechecker_result
+                    .types
+                    .intern(TypeKind::Pointer(parameter.r#type))
+            } else {
+                parameter.r#type
+            };
+
+            let value_id = self.function.values.push(type_id);
             inputs.push(value_id);
 
             // The local for the parameter can be referenced by its ID anywhere in the function.
@@ -140,33 +189,56 @@ impl IrFunctionBuilder<'_> {
 }
 
 impl IrFunctionBuilder<'_> {
+    fn emit_store(&mut self, address: ValueId, value: ValueId, type_id: TypeId) {
+        let TypeKind::Structure(structure_id) = self.typechecker_result.types.get(type_id) else {
+            self.emit_void_instruction(InstructionKind::Store(address, value));
+            return;
+        };
+
+        let structure = self.typechecker_result.types.get_structure(*structure_id).clone();
+        for (index, field) in structure.fields.iter().enumerate() {
+            let destination = self.emit_field_address(address, index, field.r#type);
+            let source = self.emit_field_address(value, index, field.r#type);
+
+            let field_value = if matches!(self.typechecker_result.types.get(field.r#type), TypeKind::Structure(_)) {
+                source
+            } else {
+                self.emit_instruction(field.r#type, InstructionKind::Load(source))
+            };
+
+            self.emit_store(destination, field_value, field.r#type);
+        }
+    }
+
     fn visit_block(&mut self, statements: &Vec<Statement>) {
         for statement in statements {
             match &statement.kind {
                 StatementKind::Return(value) => {
                     let value_id = value.as_ref().map(|it| self.visit_expression(it));
 
-                    // Returning from the current block sets its terminator, and then we do not need to visit any more
-                    // statements.
-                    self.terminate_current_block(Terminator::Return(value_id));
+                    let terminator = if let Some((sret_address, structure_type_id)) = self.sret {
+                        self.emit_store(sret_address, value_id.expect("sret without value?"), structure_type_id);
+                        Terminator::Return(None)
+                    } else {
+                        Terminator::Return(value_id)
+                    };
+
+                    self.terminate_current_block(terminator);
 
                     return;
                 }
 
                 StatementKind::VariableDeclaration(variable_declaration) => {
                     let value_type_id = self.typechecker_result.local_types[&variable_declaration.local_id];
-                    let stack_variable_id = self.function.stack_variables.push(value_type_id);
-
-                    let stack_pointer_type = self.typechecker_result.types.intern(TypeKind::Pointer(value_type_id));
-                    let stack_address =
-                        self.emit_instruction(stack_pointer_type, InstructionKind::StackAddress(stack_variable_id));
+                    let (stack_variable_id, stack_address) = self.emit_stack_variable(value_type_id);
 
                     // The local for the variable can be referenced by its ID anywhere in the function.
                     self.locals
                         .insert(variable_declaration.local_id, IrLocal::StackVariable(stack_variable_id));
 
                     // Then, we can insert the initial value for the declaration into the stack slot.
-                    self.visit_expression_and_store_into(stack_address, &variable_declaration.value);
+                    let value_id = self.visit_expression(&variable_declaration.value);
+                    self.emit_store(stack_address, value_id, value_type_id);
                 }
 
                 StatementKind::Assignment(assignment) => {
@@ -177,6 +249,7 @@ impl IrFunctionBuilder<'_> {
                     };
 
                     let stack_variable_type = self.function.stack_variables[stack_variable_id];
+
                     let stack_pointer_type = self
                         .typechecker_result
                         .types
@@ -186,8 +259,7 @@ impl IrFunctionBuilder<'_> {
                         self.emit_instruction(stack_pointer_type, InstructionKind::StackAddress(stack_variable_id));
 
                     let value_id = self.visit_expression(&assignment.value);
-
-                    self.emit_void_instruction(InstructionKind::Store(stack_address, value_id));
+                    self.emit_store(stack_address, value_id, stack_variable_type);
                 }
 
                 StatementKind::Expression(expression) => match &expression.kind {
@@ -290,7 +362,12 @@ impl IrFunctionBuilder<'_> {
                         let stack_address =
                             self.emit_instruction(pointer_type_id, InstructionKind::StackAddress(stack_variable_id));
 
-                        self.emit_instruction(stack_variable_type_id, InstructionKind::Load(stack_address))
+                        let stack_variable_type_kind = self.typechecker_result.types.get(stack_variable_type_id);
+                        if matches!(stack_variable_type_kind, TypeKind::Structure(_)) {
+                            stack_address
+                        } else {
+                            self.emit_instruction(stack_variable_type_id, InstructionKind::Load(stack_address))
+                        }
                     }
 
                     IrLocal::Value(value_id) => value_id,
@@ -344,33 +421,23 @@ impl IrFunctionBuilder<'_> {
                 self.emit_instruction(expression_type, InstructionKind::IntegerConstant(i64::from(*value)))
             }
 
-            ExpressionKind::StructureInitialization(_) => {
-                unreachable!("structure initialization can only be reached from visit_expression_and_store_into")
+            ExpressionKind::StructureInitialization(initialization) => {
+                let TypeKind::Structure(structure_id) = &self.typechecker_result.types.get(expression_type) else {
+                    unreachable!("structure initialization must have a structure type!")
+                };
+
+                let structure = self.typechecker_result.types.get_structure(*structure_id).clone();
+
+                let (_, stack_address) = self.emit_stack_variable(expression_type);
+
+                for (index, field) in structure.fields.iter().enumerate() {
+                    let value = self.visit_expression(&initialization.fields[&field.name]);
+                    let field_address = self.emit_field_address(stack_address, index, field.r#type);
+                    self.emit_store(field_address, value, field.r#type);
+                }
+
+                stack_address
             }
-        }
-    }
-
-    fn visit_expression_and_store_into(&mut self, address: ValueId, expression: &Expression) {
-        if let ExpressionKind::StructureInitialization(initialization) = &expression.kind {
-            let type_id = self.typechecker_result.expression_types[&expression.id];
-
-            let TypeKind::Structure(structure_id) = *self.typechecker_result.types.get(type_id) else {
-                unreachable!("structure initialization must have a structure type")
-            };
-
-            let structure = self.typechecker_result.types.get_structure(structure_id).clone();
-
-            for (index, field) in structure.fields.iter().enumerate() {
-                let pointer_type = self.typechecker_result.types.intern(TypeKind::Pointer(field.r#type));
-
-                let field_address =
-                    self.emit_instruction(pointer_type, InstructionKind::FieldAddress { base: address, index });
-
-                self.visit_expression_and_store_into(field_address, &initialization.fields[&field.name]);
-            }
-        } else {
-            let value = self.visit_expression(expression);
-            self.emit_void_instruction(InstructionKind::Store(address, value));
         }
     }
 
@@ -380,15 +447,29 @@ impl IrFunctionBuilder<'_> {
         let ast_function_id = self.typechecker_result.function_calls[&expression.id];
         let function_id = self.function_ids[&ast_function_id];
 
-        let arguments = function_call
+        let mut arguments: Vec<ValueId> = function_call
             .arguments
             .iter()
             .map(|it| self.visit_expression(it))
             .collect();
 
+        let sret = if matches!(
+            self.typechecker_result.types.get(expression_type),
+            TypeKind::Structure(_)
+        ) {
+            let (_, stack_address) = self.emit_stack_variable(expression_type);
+            arguments.insert(0, stack_address);
+            Some(stack_address)
+        } else {
+            None
+        };
+
         let instruction = InstructionKind::Call { function_id, arguments };
 
-        if expression_type == self.typechecker_result.types.void() {
+        if let Some(sret) = sret {
+            self.emit_void_instruction(instruction);
+            Some(sret)
+        } else if expression_type == self.typechecker_result.types.void() {
             self.emit_void_instruction(instruction);
             None
         } else {
