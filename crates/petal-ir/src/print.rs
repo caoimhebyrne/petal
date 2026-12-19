@@ -12,7 +12,7 @@ pub struct ProgramPrinter<'a> {
 impl ProgramPrinter<'_> {
     fn type_name(&self, type_id: TypeId) -> String {
         match *self.types.get(type_id) {
-            TypeKind::Pointer(inner) => format!("ptr.{}", self.type_name(inner)),
+            TypeKind::Pointer(inner) => format!("{}*", self.type_name(inner)),
             TypeKind::Structure(id) => self.types.get_structure(id).name.clone(),
             kind => kind.to_string(),
         }
