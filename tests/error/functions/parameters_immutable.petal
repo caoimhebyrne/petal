@@ -1,0 +1,12 @@
+// error: variable 'bar' is not mutable
+// error: variable 'baz' is not mutable
+
+type Baz = struct {};
+
+func foo(bar: i32, baz: Baz) {
+    bar = 2;
+    // This is here to ensure that the type of a structure initialization expression is resolved correctly, even if the
+    // assignment expression that it is a part of is invalid. If it is resolved incorrectly, it would produce another
+    // error, and this test case would fail.
+    baz = {};
+}

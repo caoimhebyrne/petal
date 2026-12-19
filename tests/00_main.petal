@@ -1,5 +1,0 @@
-// exit: 2
-
-func main() -> i32 {
-    return 2;
-}

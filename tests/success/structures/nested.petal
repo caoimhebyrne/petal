@@ -1,0 +1,19 @@
+// exit: 0
+
+type Foo = struct {
+    bar: Bar,
+    baz: u8,
+};
+
+type Bar = struct {
+    quux: i32,
+};
+
+func main() -> i32 {
+    foo: Foo = {
+        .bar = { .quux = 2 },
+        .baz = 3,
+    };
+
+    return 0;
+}

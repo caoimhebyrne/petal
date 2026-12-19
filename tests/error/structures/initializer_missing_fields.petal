@@ -1,0 +1,16 @@
+// error: initialization is missing field 'a' for structure 'Foo'
+// error: initialization is missing field 'b' for structure 'Foo'
+// error: initialization is missing field 'c' for structure 'Foo'
+// error: initialization is missing field 'e' for structure 'Foo'
+
+type Foo = struct {
+    a: i32,
+    b: i32,
+    c: i32,
+    d: u8,
+    e: u16,
+};
+
+func make_foo() {
+    foo: Foo = { .d = 0 };
+}

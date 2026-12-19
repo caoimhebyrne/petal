@@ -1,0 +1,14 @@
+// exit: 1
+
+type Foo = struct {
+    a: i32
+};
+
+func take_foo(foo: Foo) {
+    // no op
+}
+
+func main() -> i32 {
+    take_foo({ .a = 5 });
+    return 1;
+}

@@ -1,8 +1,0 @@
-// exit: 1
-
-func main() -> i32 {
-    a: i32 = 1;
-    b: i32 = a;
-    c: i32 = b;
-    return c;
-}

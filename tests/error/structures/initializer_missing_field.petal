@@ -1,0 +1,9 @@
+// error: initialization is missing field 'a' for structure 'Foo'
+
+type Foo = struct {
+    a: i32
+};
+
+func make_foo() {
+    foo: Foo = {};
+}

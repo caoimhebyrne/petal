@@ -1,125 +1,141 @@
 #!/usr/bin/env python3
 
 import os
-import re
 import subprocess
 import sys
 import tempfile
 from datetime import datetime
+from pathlib import Path
 
-COLOR_ENABLED: bool = sys.stderr.isatty() and not os.environ.get("NO_COLOR")
+PETAL_CLI = Path("target/debug/petal-cli")
+TIMEOUT_SECONDS = 10
+
+COLOR_ENABLED = sys.stderr.isatty() and not os.environ.get("NO_COLOR")
 
 
-def _label(text: str, code: str) -> str:
-    return (
-        f"\x1b[1;{code}m{text}\x1b[0m\x1b[1m:\x1b[0m" if COLOR_ENABLED else f"{text}:"
+def error(message: str, output: str = "") -> None:
+    label = "\x1b[1;31merror\x1b[0m\x1b[1m:\x1b[0m" if COLOR_ENABLED else "error:"
+    print(label, message, file=sys.stderr)
+    if output:
+        print(output, file=sys.stderr)
+
+
+def run_cli(*args: str | Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [PETAL_CLI, *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+        text=True,
     )
 
 
-def warn(message: str) -> None:
-    print(_label("warning", "33"), message, file=sys.stderr)
+def read_comments(source: str, prefix: str) -> list[str]:
+    return [
+        line.removeprefix(prefix)
+        for line in source.splitlines()
+        if line.startswith(prefix)
+    ]
 
 
-def error(message: str) -> None:
-    print(_label("error", "31"), message, file=sys.stderr)
+def read_reported_errors(output: str) -> list[str]:
+    messages = []
+    for line in output.splitlines():
+        # error(tests/errors/foo.petal:1:2): message
+        if line.startswith("error("):
+            _location, message = line.split("): ", maxsplit=1)
+            messages.append(message)
+
+    return messages
 
 
-TESTS_DIRECTORY: str = os.path.join("tests")
-PETAL_CLI_EXECUTABLE: str = os.path.join("target", "debug", "petal-cli")
+def run_success_test(path: Path, output_directory: Path) -> bool:
+    source = path.read_text()
+    exit_codes = read_comments(source, "// exit: ")
+    has_main = any(line.startswith("func main(") for line in source.splitlines())
 
-# How long a compiled test can run for, so that a broken loop does not hang the runner.
-TIMEOUT_SECONDS: int = 10
-
-# A test declares the exit code that it expects with a comment, e.g. `// exit: 5`.
-EXIT_CODE_PATTERN: re.Pattern[str] = re.compile(r"^// exit: (\d+)$", re.MULTILINE)
-MAIN_PATTERN: re.Pattern[str] = re.compile(r"^func main\(", re.MULTILINE)
-
-if not os.path.exists(PETAL_CLI_EXECUTABLE) or not os.path.isfile(PETAL_CLI_EXECUTABLE):
-    error(f"Could not find `petal-cli` executable at `{PETAL_CLI_EXECUTABLE}`")
-    sys.exit(1)
-
-if not os.path.exists(TESTS_DIRECTORY):
-    error("Could not find `tests` directory, run this script from the repository root!")
-    sys.exit(1)
-
-cli_last_modified: float = os.path.getmtime(PETAL_CLI_EXECUTABLE)
-cli_last_modified_str: datetime = datetime.fromtimestamp(cli_last_modified)
-
-print(
-    f"Using `petal-cli` from `{PETAL_CLI_EXECUTABLE}`, last modified {cli_last_modified_str:%Y-%m-%d %H:%M:%S}"
-)
-
-
-def run_test(file: str, output_directory: str) -> bool:
-    """Compiles a test, and runs it if it has a `main` function. Returns whether it passed."""
-    path: str = os.path.join(TESTS_DIRECTORY, file)
-
-    with open(path, encoding="utf-8") as source_file:
-        source: str = source_file.read()
-
-    has_main: bool = MAIN_PATTERN.search(source) is not None
-    expected = EXIT_CODE_PATTERN.search(source)
-
-    if has_main and expected is None:
-        error(f"`{file}` has a `main` function, but no `// exit: <code>` comment")
+    if has_main and not exit_codes:
+        error(f"`{path}` is missing an `// exit: <code>` comment")
         return False
 
-    # Without a `main` function, the test cannot be linked into an executable, so it is only compiled.
-    command: list[str] = [PETAL_CLI_EXECUTABLE, path]
-    executable: str = os.path.join(output_directory, os.path.splitext(file)[0])
+    executable = output_directory / path.stem
+    # Tests without a main function can't be linked, so they only need to compile.
     if has_main:
-        command += ["-o", executable]
-
-    result = subprocess.run(command, capture_output=True, check=False, text=True)
+        result = run_cli(path, "-o", executable)
+    else:
+        result = run_cli(path)
 
     if result.returncode != 0:
-        error(f"`{file}` failed to compile, see the output below for more information")
-        if len(result.stdout):
-            print(result.stdout)
-
-        if len(result.stderr):
-            print(result.stderr)
-
+        error(f"`{path}` failed to compile", result.stdout)
         return False
 
-    if expected is None:
+    if not has_main:
         return True
 
     try:
-        exit_code: int = subprocess.run(
+        result = subprocess.run(
             [executable], capture_output=True, check=False, timeout=TIMEOUT_SECONDS
-        ).returncode
+        )
     except subprocess.TimeoutExpired:
-        error(f"`{file}` did not finish within {TIMEOUT_SECONDS} seconds")
+        error(f"`{path}` did not finish within {TIMEOUT_SECONDS} seconds")
         return False
 
-    expected_exit_code: int = int(expected.group(1))
-    if exit_code != expected_exit_code:
-        # A negative exit code means that the program was killed by a signal.
-        actual: str = (
-            f"was killed by signal {-exit_code}"
-            if exit_code < 0
-            else f"exited with {exit_code}"
-        )
-        error(f"`{file}` {actual}, but expected it to exit with {expected_exit_code}")
+    if str(result.returncode) != exit_codes[0]:
+        error(f"`{path}` exited with {result.returncode}, expected {exit_codes[0]}")
         return False
 
     return True
 
 
-passed: int = 0
-failed: int = 0
+def run_error_test(path: Path) -> bool:
+    expected = read_comments(path.read_text(), "// error: ")
+    if not expected:
+        error(f"`{path}` is missing an `// error: <message>` comment")
+        return False
 
-with tempfile.TemporaryDirectory() as output_directory:
-    for file in sorted(os.listdir(TESTS_DIRECTORY)):
-        if not file.endswith(".petal"):
-            continue
+    # petal-cli exits with 1 when it reports an error, anything else is either a success or a panic.
+    result = run_cli(path)
+    if result.returncode != 1:
+        error(
+            f"`{path}` should have failed to compile, but petal-cli exited with {result.returncode}",
+            result.stdout,
+        )
+        return False
 
-        if run_test(file, output_directory):
-            passed += 1
-        else:
-            failed += 1
+    if read_reported_errors(result.stdout) != expected:
+        error(
+            f"`{path}` did not report the errors that it expects, got:", result.stdout
+        )
+        return False
 
-print(f"{passed} tests passed, {failed} tests failed")
-if failed:
-    sys.exit(1)
+    return True
+
+
+def main() -> int:
+    os.chdir(Path(__file__).parent.parent)
+
+    if not PETAL_CLI.is_file():
+        error(f"could not find `{PETAL_CLI}`, run `cargo build` first")
+        return 1
+
+    last_modified = datetime.fromtimestamp(PETAL_CLI.stat().st_mtime)
+    print(f"Using `{PETAL_CLI}`, last modified {last_modified:%Y-%m-%d %H:%M:%S}")
+
+    results = []
+
+    with tempfile.TemporaryDirectory() as output_directory:
+        for path in sorted(Path("tests/success").rglob("*.petal")):
+            results.append(run_success_test(path, Path(output_directory)))
+
+    for path in sorted(Path("tests/error").rglob("*.petal")):
+        results.append(run_error_test(path))
+
+    passed = results.count(True)
+    failed = results.count(False)
+    print(f"{passed} tests passed, {failed} tests failed")
+
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,9 @@
+// error: initialization has field 'b' that does not exist in the structure 'Foo'
+
+type Foo = struct {
+    a: i32
+};
+
+func make_foo() {
+    foo: Foo = { .a = 2, .b = 3 };
+}

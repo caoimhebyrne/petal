@@ -1,0 +1,15 @@
+// exit: 2
+
+func main() -> i32 {
+    i: i32 = 0;
+
+    while i < 10 {
+        if i == 5 {
+            return 2;
+        }
+
+        i = i + 1;
+    }
+
+    return 1;
+}

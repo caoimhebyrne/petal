@@ -1,0 +1,9 @@
+// exit: 10
+
+func foo(bar: i32, baz: i32) -> i32 {
+    return bar + baz;
+}
+
+func main() -> i32 {
+    return foo(5, 5);
+}

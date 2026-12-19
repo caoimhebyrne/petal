@@ -1,10 +1,8 @@
 // exit: 0
 
-func foo() {
-    return;
-}
+type Foo = struct {};
 
 func main() -> i32 {
-    foo();
+    foo: Foo = {};
     return 0;
 }
