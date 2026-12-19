@@ -1,0 +1,6 @@
+// error: value type 'boolean' does not match variable's type of 'u8'
+
+func foo() {
+    foo: u8 = 0;
+    foo = true;
+}

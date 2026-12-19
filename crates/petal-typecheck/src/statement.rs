@@ -7,39 +7,46 @@ impl Typechecker {
     pub(super) fn check_statement(&mut self, statement: &Statement) {
         match &statement.kind {
             StatementKind::Assignment(assignment) => {
-                // fixme: this is soooooooooo messy
-                //
-                // once we add field access and assignment via that, we should have `get_expression_assignment_target`
-                // which will return an error if the expression does not support being an assignment target
-                let ExpressionKind::IdentifierReference(local_name) = &assignment.target.kind else {
-                    self.error(assignment.target.span, "cannot assign to this expression");
-                    self.infer_expression(&assignment.value, None);
-                    return;
+                self.infer_expression(&assignment.target, None);
+
+                let type_id = match &assignment.target.kind {
+                    ExpressionKind::IdentifierReference(value) => {
+                        let Some(local) = self
+                            .resolve_local_from_identifier_reference(&assignment.target, value)
+                            .copied()
+                        else {
+                            self.infer_expression(&assignment.value, None);
+                            return;
+                        };
+
+                        if !local.is_mutable {
+                            self.error(assignment.target.span, format!("variable '{value}' is not mutable"));
+                            self.infer_expression(&assignment.value, Some(local.type_id));
+                            return;
+                        }
+
+                        local.type_id
+                    }
+
+                    ExpressionKind::FieldAccess(field_access) => {
+                        let Some(field) = self.resolve_field_access(&assignment.target, field_access) else {
+                            self.infer_expression(&assignment.value, None);
+                            return;
+                        };
+
+                        // todo(typecheck): the receiver of the field access may not be mutable. if it is not mutable,
+                        // then neither should the entire field access expression!
+                        field.r#type
+                    }
+
+                    _ => {
+                        self.error(assignment.target.span, "cannot assign to this expression");
+                        self.infer_expression(&assignment.value, None);
+                        return;
+                    }
                 };
 
-                let Some(local_id) = self.find_local(local_name) else {
-                    self.error(
-                        assignment.target.span,
-                        format!("variable '{local_name}' does not exist"),
-                    );
-                    self.infer_expression(&assignment.value, None);
-                    return;
-                };
-
-                // the target of the expression needs to be assigned the local id
-                self.result.identifier_locals.insert(assignment.target.id, local_id);
-
-                let local = self.result.locals[&local_id];
-                if !local.is_mutable {
-                    self.error(
-                        assignment.target.span,
-                        format!("variable '{local_name}' is not mutable"),
-                    );
-                    self.infer_expression(&assignment.value, Some(local.type_id));
-                    return;
-                }
-
-                self.check_expression(&assignment.value, local.type_id, Context::VariableValue);
+                self.check_expression(&assignment.value, type_id, Context::VariableValue);
             }
 
             StatementKind::Return(value) => {

@@ -242,24 +242,11 @@ impl IrFunctionBuilder<'_> {
                 }
 
                 StatementKind::Assignment(assignment) => {
-                    // todo(ir): it will not always be a local, but this is the case right now at least.
-                    let local_id = self.typechecker_result.identifier_locals[&assignment.target.id];
-                    let IrLocal::StackVariable(stack_variable_id) = self.locals[&local_id] else {
-                        unreachable!("cannot assign to a parameter")
-                    };
-
-                    let stack_variable_type = self.function.stack_variables[stack_variable_id];
-
-                    let stack_pointer_type = self
-                        .typechecker_result
-                        .types
-                        .intern(TypeKind::Pointer(stack_variable_type));
-
-                    let stack_address =
-                        self.emit_instruction(stack_pointer_type, InstructionKind::StackAddress(stack_variable_id));
-
+                    let receiver = self.visit_expression_for_assignment(&assignment.target);
+                    let value_type = self.typechecker_result.expression_types[&assignment.value.id];
                     let value_id = self.visit_expression(&assignment.value);
-                    self.emit_store(stack_address, value_id, stack_variable_type);
+
+                    self.emit_store(receiver, value_id, value_type);
                 }
 
                 StatementKind::Expression(expression) => match &expression.kind {
@@ -468,6 +455,52 @@ impl IrFunctionBuilder<'_> {
                     self.emit_instruction(expression_type, InstructionKind::Load(field_address))
                 }
             }
+        }
+    }
+
+    // todo: this duplicates a lot of visit_expression
+    fn visit_expression_for_assignment(&mut self, expression: &Expression) -> ValueId {
+        let expression_type = self.typechecker_result.expression_types[&expression.id];
+
+        match &expression.kind {
+            ExpressionKind::IdentifierReference(_) => {
+                let local_id = self.typechecker_result.identifier_locals[&expression.id];
+
+                match self.locals[&local_id] {
+                    IrLocal::StackVariable(stack_variable_id) => {
+                        let stack_variable_type_id = self.function.stack_variables[stack_variable_id];
+
+                        let pointer_type_id = self
+                            .typechecker_result
+                            .types
+                            .intern(TypeKind::Pointer(stack_variable_type_id));
+
+                        self.emit_instruction(pointer_type_id, InstructionKind::StackAddress(stack_variable_id))
+                    }
+
+                    IrLocal::Value(value_id) => value_id,
+                }
+            }
+
+            ExpressionKind::FieldAccess(field_access) => {
+                let receiver_type_id = self.typechecker_result.expression_types[&field_access.receiver.id];
+
+                // The receiver will yield the address of a structure, we can then emit the field address for whichever
+                // index it is at.
+                let TypeKind::Structure(structure_id) = self.typechecker_result.types.get(receiver_type_id) else {
+                    unreachable!("field access receiver should be a structure type");
+                };
+
+                let structure = self.typechecker_result.types.get_structure(*structure_id);
+                let Some(field_index) = structure.fields.iter().position(|it| it.name == field_access.name) else {
+                    unreachable!("field access receiver does not have field with the expected name?");
+                };
+
+                let stack_address = self.visit_expression(&field_access.receiver);
+                self.emit_field_address(stack_address, field_index, expression_type)
+            }
+
+            _ => unreachable!("cannot assign to this expression kind"),
         }
     }
 

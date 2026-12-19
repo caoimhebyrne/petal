@@ -1,7 +1,6 @@
 use petal_ast::{Expression, ExpressionKind, FieldAccess, StructureInitialization};
-use petal_span::Span;
 
-use crate::{StructureId, TypeId, TypeKind, Typechecker};
+use crate::{Local, StructureField, TypeId, TypeKind, Typechecker};
 
 const INTEGER_TYPES: [TypeKind; 8] = [
     TypeKind::UnsignedInteger(8),
@@ -96,13 +95,11 @@ impl Typechecker {
             }
 
             ExpressionKind::IdentifierReference(value) => {
-                if let Some(local_id) = self.find_local(value) {
-                    self.result.identifier_locals.insert(expression.id, local_id);
-                    self.result.locals[&local_id].type_id
-                } else {
-                    self.error(expression.span, format!("variable '{value}' does not exist"));
-                    self.result.types.invalid()
-                }
+                let Some(local) = self.resolve_local_from_identifier_reference(expression, value) else {
+                    return self.result.types.invalid();
+                };
+
+                local.type_id
             }
 
             ExpressionKind::FunctionCall(function_call) => {
@@ -180,24 +177,43 @@ impl Typechecker {
             }
 
             ExpressionKind::FieldAccess(field_access) => {
-                let Some((structure_id, field_index)) = self.resolve_field_access(field_access, expression.span) else {
+                let Some(field) = self.resolve_field_access(expression, field_access) else {
                     return self.result.types.invalid();
                 };
 
-                let structure = self.result.types.get_structure(structure_id);
-                structure.fields[field_index].r#type
+                field.r#type
             }
         }
     }
 
+    /// Attempts to resolve the local that corresponds to the provided identifier reference expression.
+    pub(super) fn resolve_local_from_identifier_reference(
+        &mut self,
+        expression: &Expression,
+        name: &String,
+    ) -> Option<&Local> {
+        let Some(local_id) = self.find_local(name) else {
+            self.error(expression.span, format!("variable '{name}' does not exist"));
+            return None;
+        };
+
+        self.result.identifier_locals.insert(expression.id, local_id);
+
+        Some(&self.result.locals[&local_id])
+    }
+
     /// Attempts to resolve the structure and field index that the [`FieldAccess`] is referring to.
-    fn resolve_field_access(&mut self, field_access: &FieldAccess, span: Span) -> Option<(StructureId, usize)> {
+    pub(super) fn resolve_field_access(
+        &mut self,
+        expression: &Expression,
+        field_access: &FieldAccess,
+    ) -> Option<&StructureField> {
         let receiver_type_id = self.infer_expression(&field_access.receiver, None);
 
         // The receiver of the field access should end up having the type of a structure.
         let TypeKind::Structure(structure_id) = *self.result.types.get(receiver_type_id) else {
             self.error(
-                span,
+                expression.span,
                 "field access expressions can only be performed when the receiver is a structure type",
             );
 
@@ -206,9 +222,9 @@ impl Typechecker {
 
         let structure = self.result.types.get_structure(structure_id);
 
-        let Some(field_index) = structure.fields.iter().position(|it| it.name == field_access.name) else {
+        let Some(field) = structure.fields.iter().find(|it| it.name == field_access.name) else {
             self.error(
-                span,
+                expression.span,
                 format!(
                     "structure '{}' does not have a field named '{}'",
                     structure.name, field_access.name
@@ -218,7 +234,7 @@ impl Typechecker {
             return None;
         };
 
-        Some((structure_id, field_index))
+        Some(field)
     }
 
     fn check_structure_initialization(

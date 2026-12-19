@@ -1,0 +1,11 @@
+// error: value type 'boolean' does not match variable's type of 'i32'
+
+type Foo = struct {
+    bar: i32,
+};
+
+func main() -> i32 {
+    foo: Foo = { .bar = 2 };
+    foo.bar = true;
+    return 0;
+}
