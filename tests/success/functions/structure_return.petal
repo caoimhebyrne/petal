@@ -1,0 +1,16 @@
+// exit: 2
+
+type Foo = struct {
+    bar: i32,
+};
+
+func make_foo() -> Foo {
+    return { .bar = 2 };
+}
+
+func main() -> i32 {
+    foo: Foo = make_foo();
+    // todo(test): this should return `foo.bar` to ensure that everything works. at the moment, this test just asserts
+    // that the compilation is (somewhat) successful.
+    return 2;
+}
