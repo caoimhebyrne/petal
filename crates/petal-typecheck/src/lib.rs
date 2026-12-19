@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-use petal_ast::{
-    Block, ExpressionId, FunctionId, LocalId, ParseResult, Statement, StatementKind, TypeDefinitionId, TypeExpression,
-};
+use petal_ast::{Block, ExpressionId, FunctionId, LocalId, ParseResult, TypeDefinitionId, TypeExpression};
 use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
 use petal_span::Span;
 
@@ -23,17 +21,6 @@ struct Typechecker {
 }
 
 impl Typechecker {
-    fn always_returns(statement: &Statement) -> bool {
-        match statement.kind {
-            StatementKind::Return(_) => true,
-            StatementKind::If(_)
-            | StatementKind::VariableDeclaration(_)
-            | StatementKind::Expression(_)
-            | StatementKind::Assignment(_)
-            | StatementKind::While(_) => false,
-        }
-    }
-
     fn check_block(&mut self, block: &Block, parameters: Option<&Vec<Parameter>>) {
         self.push_scope();
 

@@ -76,12 +76,6 @@ impl Typechecker {
                 self.return_type = Some(signature.return_type);
                 self.check_block(&function.body, Some(&signature.parameters));
                 self.return_type = None;
-
-                let returns_value = !self.types_match(signature.return_type, self.result.types.void());
-                if returns_value && !function.body.statements.iter().any(Self::always_returns) {
-                    let span = function.return_type.as_ref().map_or(definition.span, |it| it.span);
-                    self.error(span, "function is missing a return statement");
-                }
             }
 
             DefinitionKind::Type(r#type) => {
