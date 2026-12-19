@@ -213,7 +213,7 @@ impl IrFunctionBuilder<'_> {
         stack_address
     }
 
-    pub(super) fn visit_expression_for_assignment(&mut self, expression: &Expression) -> ValueId {
+    pub(super) fn visit_expression_for_assignment_receiver(&mut self, expression: &Expression) -> ValueId {
         match &expression.kind {
             ExpressionKind::IdentifierReference(_) => {
                 let (stack_address, ..) = self.emit_identifier_reference_value_or_address(expression);

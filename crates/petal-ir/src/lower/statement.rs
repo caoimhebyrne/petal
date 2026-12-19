@@ -41,7 +41,7 @@ impl IrFunctionBuilder<'_> {
     }
 
     fn visit_assignment_statement(&mut self, assignment: &AssignmentStatement) {
-        let receiver = self.visit_expression_for_assignment(&assignment.target);
+        let receiver = self.visit_expression_for_assignment_receiver(&assignment.target);
         let value_type = self.typechecker_result.expression_types[&assignment.value.id];
         let value_id = self.visit_expression(&assignment.value);
 
