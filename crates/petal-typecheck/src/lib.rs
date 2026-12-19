@@ -65,6 +65,65 @@ impl Typechecker {
         self.result.types.intern(kind)
     }
 
+    /// Attempts to find the best function to call given a function name, argument count, and a function which infers
+    /// the type of an argument given its index and expected type ID.
+    fn find_closest_function<A>(
+        &mut self,
+        name: &str,
+        argument_count: usize,
+        mut argument_type_fn: A,
+    ) -> Option<(FunctionId, Signature)>
+    where
+        A: FnMut(&mut Self, usize, TypeId) -> Option<TypeId>,
+    {
+        // todo(typecheck): generic functions won't be monomorphised by this point
+
+        // The first thing we can do is narrow down functions by name. If there is only one function with the matching
+        // name, then we just return it and let the caller do the rest.
+        let mut matching_signatures = self
+            .result
+            .function_signatures
+            .iter()
+            .filter(|(_, it)| it.name == name)
+            .map(|it| (*it.0, it.1.clone()))
+            .collect::<Vec<_>>();
+
+        match matching_signatures.len() {
+            0 => return None,
+            1 => return matching_signatures.first().cloned(),
+            _ => {}
+        }
+
+        // There is more than one candidate. We can then find whichever function has the best match by the number of
+        // parameters.
+        matching_signatures.retain(|(_, it)| it.parameters.len() == argument_count);
+
+        match matching_signatures.len() {
+            0 => return None,
+            1 => return matching_signatures.first().cloned(),
+            _ => {}
+        }
+
+        // We have more than one function with this exact number of parameters. We can then find whichever function has
+        // a set of parameters that matches the types we gave.
+        matching_signatures.retain(|(_, it)| {
+            let arguments = it
+                .parameters
+                .iter()
+                .enumerate()
+                .filter_map(|(i, it)| argument_type_fn(self, i, it.r#type));
+
+            it.parameters.iter().map(|it| it.r#type).eq(arguments)
+        });
+
+        match matching_signatures.len() {
+            1 => matching_signatures.first().cloned(),
+
+            // At this point, we have two functions with identical signatures. We can't do anything else.
+            _ => None,
+        }
+    }
+
     fn types_match(&self, a: TypeId, b: TypeId) -> bool {
         let invalid = self.result.types.invalid();
         a == b || a == invalid || b == invalid

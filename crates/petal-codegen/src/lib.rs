@@ -91,9 +91,18 @@ impl Codegen<'_> {
             signature.returns.push(AbiParam::new(r#type));
         }
 
+        // We can have multiple functions with the same name but different signatures, but each function name needs to
+        // be unique. We create a mangled name for functions, except for the `main` function, it will always have its
+        // true name.
+        let function_name = if function.name == "main" {
+            "main"
+        } else {
+            &format!("fn_{}_{}", function_id, function.name)
+        };
+
         let cranelift_function_id = self
             .module
-            .declare_function(&function.name, module::Linkage::Export, &signature)
+            .declare_function(function_name, module::Linkage::Export, &signature)
             .expect("failed to declare function");
 
         self.cranelift_function_ids.insert(function_id, cranelift_function_id);

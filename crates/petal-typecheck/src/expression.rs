@@ -113,26 +113,37 @@ impl Typechecker {
                     return self.result.types.invalid();
                 };
 
-                // fixme(clone): this is ugly
-                let maybe_signature = self
-                    .result
-                    .function_signatures
-                    .values()
-                    .find(|it| &it.name == function_name)
-                    .cloned();
+                let Some((function_id, signature)) =
+                    self.find_closest_function(function_name, function_call.arguments.len(), |it, i, expected_type| {
+                        let diagnostic_count = it.result.diagnostics.len();
 
-                let Some(signature) = maybe_signature else {
-                    self.error(expression.span, format!("function '{function_name}' does not exist"));
+                        let argument = function_call.arguments.get(i)?;
+                        let expression_type = it.infer_expression(argument, Some(expected_type));
 
-                    // fixme: i don't want to do this here
-                    for argument in &function_call.arguments {
-                        self.infer_expression(argument, None);
-                    }
+                        // fixme(typechecker): this sucks
+                        //
+                        // inferring an expression currently also produces diagnostics if something is wrong. the only
+                        // difference between check_expression and infer_expression is that check_expression takes an
+                        // expected type, and verifies that the expected type matches the inferrted type.
+                        //
+                        // infer_expression should be read-only, and not produce any diagnostics.
+                        //
+                        // without this little hack, function overloading where one of the parameters is a structure
+                        // would not work properly, see `tests/success/functions/overloading.petal`.
+                        it.result.diagnostics.drain(diagnostic_count..);
 
+                        if expression_type == it.result.types.invalid() {
+                            return None;
+                        }
+
+                        Some(expression_type)
+                    })
+                else {
+                    self.error(expression.span, "function call to '{function_name}' is too ambiguous. either too many functions exist, or no matching functions exist");
                     return self.result.types.invalid();
                 };
 
-                self.result.function_calls.insert(expression.id, signature.function_id);
+                self.result.function_calls.insert(expression.id, function_id);
 
                 if signature.parameters.len() != function_call.arguments.len() {
                     self.error(
@@ -144,14 +155,15 @@ impl Typechecker {
                         ),
                     );
 
-                    // we don't return here, because we want to still check the expressions that we have for any errors
+                    return signature.return_type;
                 }
 
                 for (index, argument) in function_call.arguments.iter().enumerate() {
-                    match signature.parameters.get(index) {
-                        Some(parameter) => self.check_expression(argument, parameter.r#type, Context::FunctionArgument),
-                        None => self.infer_expression(argument, None),
-                    };
+                    let parameter = &signature.parameters[index];
+
+                    // The argument type might've been inferred already from the call to `find_closest_function`. Now,
+                    // we
+                    self.check_expression(argument, parameter.r#type, Context::FunctionArgument);
                 }
 
                 signature.return_type

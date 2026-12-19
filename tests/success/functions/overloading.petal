@@ -1,0 +1,23 @@
+// exit: 5
+
+type Foo = struct {
+    bar: i32,
+};
+
+func foo(value: i32) -> i32 {
+    return value;
+}
+
+func foo(value: boolean) -> boolean {
+    return value;
+}
+
+func foo(value: Foo) -> Foo {
+    return value;
+}
+
+func main() -> i32 {
+    bar: boolean = foo(true);
+    baz: Foo = foo({ .bar = 2 });
+    return foo(5);
+}
