@@ -1,0 +1,14 @@
+// exit: 2
+
+type Foo = struct {
+    bar: Bar,
+};
+
+type Bar = struct {
+    baz: i32,
+};
+
+func main() -> i32 {
+    foo: Foo = { .bar = { .baz = 2 } };
+    return foo.bar.baz;
+}

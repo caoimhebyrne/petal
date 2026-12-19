@@ -453,9 +453,17 @@ impl IrFunctionBuilder<'_> {
                     unreachable!("field access receiver does not have field with the expected name?");
                 };
 
+                // todo(clone): remove
+                let field = structure.fields[field_index].clone();
+
                 let stack_address = self.visit_expression(&field_access.receiver);
                 let field_address = self.emit_field_address(stack_address, field_index, expression_type);
-                self.emit_instruction(expression_type, InstructionKind::Load(field_address))
+
+                if matches!(self.typechecker_result.types.get(field.r#type), TypeKind::Structure(_)) {
+                    field_address
+                } else {
+                    self.emit_instruction(expression_type, InstructionKind::Load(field_address))
+                }
             }
         }
     }
