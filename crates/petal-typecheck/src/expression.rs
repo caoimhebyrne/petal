@@ -1,4 +1,4 @@
-use petal_ast::{Expression, ExpressionKind};
+use petal_ast::{Expression, ExpressionKind, StructureInitialization};
 
 use crate::{TypeId, TypeKind, Typechecker};
 
@@ -174,42 +174,70 @@ impl Typechecker {
 
             ExpressionKind::BooleanLiteral(_) => self.result.types.boolean(),
 
-            ExpressionKind::StructureInitialization(structure_initialization) => {
-                // a structure initialization can only be done when the expected type maps to a structure type.
-                let Some(expected_type_id) = expected_type else {
-                    self.error(
-                        expression.span,
-                        "unable to check structure initialization expression without an expected type id",
-                    );
-                    return self.result.types.invalid();
-                };
-
-                let expected_type_kind = self.result.types.get(expected_type_id);
-                let TypeKind::Structure(structure_id) = *expected_type_kind else {
-                    self.error(expression.span, format!("unable to check structure initialization expression when the expected type is '{expected_type_kind}'"));
-                    return self.result.types.invalid();
-                };
-
-                // the structure initialization must assign a value to every field in the structure.
-                let structure = self.result.types.get_structure(structure_id).clone(); // fixme: clone
-
-                for field in &structure.fields {
-                    let Some(field_value) = structure_initialization.fields.get(&field.name) else {
-                        self.error(
-                            expression.span,
-                            format!(
-                                "structure field '{}' missing from initialization expression",
-                                field.name
-                            ),
-                        );
-                        continue;
-                    };
-
-                    self.check_expression(field_value, field.r#type, Context::VariableValue);
-                }
-
-                expected_type_id
+            ExpressionKind::StructureInitialization(initialization) => {
+                self.check_structure_initialization(expression, initialization, expected_type)
             }
         }
+    }
+
+    fn check_structure_initialization(
+        &mut self,
+        expression: &Expression,
+        initialization: &StructureInitialization,
+        expected_type: Option<TypeId>,
+    ) -> TypeId {
+        // a structure initialization can only be done when the expected type maps to a structure type.
+        let Some(expected_type_id) = expected_type else {
+            self.error(
+                expression.span,
+                "unable to check structure initialization expression without an expected type id",
+            );
+            return self.result.types.invalid();
+        };
+
+        let expected_type_kind = self.result.types.get(expected_type_id);
+        let TypeKind::Structure(structure_id) = *expected_type_kind else {
+            self.error(expression.span, format!("unable to check structure initialization expression when the expected type is '{expected_type_kind}'"));
+            return self.result.types.invalid();
+        };
+
+        let structure = self.result.types.get_structure(structure_id).clone(); // fixme: clone
+
+        // The structure initialization must have the exact same fields as the structure's definition.
+        // If the structure initialization is missing a field, or has an extra field, we must report an error.
+        for (initialization_name, initialization_value) in &initialization.fields {
+            let Some(field) = structure.fields.iter().find(|it| &it.name == initialization_name) else {
+                self.error(
+                    initialization_value.span,
+                    format!(
+                        "initialization has field '{initialization_name}' that does not exist in the structure '{}'",
+                        structure.name
+                    ),
+                );
+
+                // Even though the expression is invalid because we do not have a field to check its type against,
+                // we still want to check whether the expression itself is valid.
+                self.infer_expression(initialization_value, None);
+                continue;
+            };
+
+            self.check_expression(initialization_value, field.r#type, Context::VariableValue);
+        }
+
+        // Now that we have checked all of the fields in the initialization, we can loop over the fields in the
+        // structure, and make sure that there is a matching one in the initialization.
+        for field in &structure.fields {
+            if !initialization.fields.contains_key(&field.name) {
+                self.error(
+                    expression.span,
+                    format!(
+                        "initialization is missing field '{}' for structure '{}'",
+                        field.name, structure.name
+                    ),
+                );
+            }
+        }
+
+        expected_type_id
     }
 }
