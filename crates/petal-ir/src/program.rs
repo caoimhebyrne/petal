@@ -1,11 +1,9 @@
 use std::fmt::Display;
 
+use petal_core::{Id, IdVec};
 use petal_typecheck::TypeId;
 
-use crate::{
-    Instruction, Terminator,
-    id_vec::{Id, IdVec},
-};
+use crate::{Instruction, Terminator};
 
 #[derive(Debug, Default)]
 pub struct Program {

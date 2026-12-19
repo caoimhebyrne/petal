@@ -1,4 +1,4 @@
-use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
+use petal_core::{Diagnostic, DiagnosticSeverity};
 use petal_lexer::Token;
 
 use crate::parser::Parser;

@@ -1,4 +1,4 @@
-use petal_span::Span;
+use crate::Span;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {

@@ -1,4 +1,4 @@
-use petal_span::Span;
+use petal_core::Span;
 
 use crate::{Expression, TypeExpression};
 

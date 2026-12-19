@@ -1,4 +1,4 @@
-use petal_span::Span;
+use petal_core::Span;
 
 /// A reference to a named type in the source code.
 #[derive(Debug, Clone, PartialEq, Eq)]

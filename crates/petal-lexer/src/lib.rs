@@ -1,9 +1,9 @@
 mod cursor;
 mod token;
 
-pub use cursor::*;
-use petal_span::Span;
-pub use token::*;
+use petal_core::Span;
+
+pub use crate::{cursor::*, token::*};
 
 struct Lexer<'a> {
     source: &'a str,

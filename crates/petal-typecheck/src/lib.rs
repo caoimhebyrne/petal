@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 
 use petal_ast::{Block, ExpressionId, FunctionId, LocalId, ParseResult, TypeDefinitionId, TypeExpression};
-use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
-use petal_span::Span;
+use petal_core::{Diagnostic, DiagnosticSeverity, Span};
 
 pub use self::{signature::*, r#type::*};
 

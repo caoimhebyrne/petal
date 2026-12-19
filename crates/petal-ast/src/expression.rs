@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use petal_span::Span;
+use petal_core::Span;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Expression {

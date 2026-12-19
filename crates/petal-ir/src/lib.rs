@@ -1,4 +1,3 @@
-pub mod id_vec;
 pub mod instruction;
 mod lower;
 pub mod print;
@@ -7,9 +6,10 @@ pub mod program;
 use std::collections::HashMap;
 
 use petal_ast::{Definition, DefinitionKind, FunctionDefinition};
+use petal_core::Id;
 use petal_typecheck::TypecheckerResult;
 
-use crate::{id_vec::Id, lower::IrFunctionBuilder};
+use crate::lower::IrFunctionBuilder;
 pub use crate::{instruction::*, print::*, program::*};
 
 pub fn lower(typechecker_result: &mut TypecheckerResult, definitions: &[Definition]) -> Program {

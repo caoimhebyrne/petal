@@ -1,6 +1,5 @@
-use petal_diagnostic::Diagnostic;
+use petal_core::{Diagnostic, Span};
 use petal_lexer::{Token, TokenKind};
-use petal_span::Span;
 
 use crate::{
     Expression, ExpressionId, ExpressionKind, FunctionId, LocalId, Statement, StatementKind, TypeDefinitionId,

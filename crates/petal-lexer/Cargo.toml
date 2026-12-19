@@ -7,7 +7,7 @@ repository.workspace = true
 version.workspace = true
 
 [dependencies]
-petal-span = { workspace = true }
+petal-core = { workspace = true }
 
 [lints]
 workspace = true

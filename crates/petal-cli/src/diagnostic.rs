@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use petal_diagnostic::{Diagnostic, DiagnosticSeverity};
+use petal_core::{Diagnostic, DiagnosticSeverity};
 
 pub fn print_diagnostics(source: &str, source_path: &Path, diagnostics: &[Diagnostic]) {
     for diagnostic in diagnostics {

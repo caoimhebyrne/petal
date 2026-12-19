@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use petal_span::Span;
+use petal_core::Span;
 
 /// A token parsed from source code.
 ///

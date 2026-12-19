@@ -483,9 +483,8 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 name = "petal-ast"
 version = "0.1.0"
 dependencies = [
- "petal-diagnostic",
+ "petal-core",
  "petal-lexer",
- "petal-span",
 ]
 
 [[package]]
@@ -495,7 +494,7 @@ dependencies = [
  "clap",
  "petal-ast",
  "petal-codegen",
- "petal-diagnostic",
+ "petal-core",
  "petal-ir",
  "petal-lexer",
  "petal-typecheck",
@@ -507,23 +506,21 @@ name = "petal-codegen"
 version = "0.1.0"
 dependencies = [
  "cranelift",
- "petal-diagnostic",
+ "petal-core",
  "petal-ir",
  "petal-typecheck",
 ]
 
 [[package]]
-name = "petal-diagnostic"
+name = "petal-core"
 version = "0.1.0"
-dependencies = [
- "petal-span",
-]
 
 [[package]]
 name = "petal-ir"
 version = "0.1.0"
 dependencies = [
  "petal-ast",
+ "petal-core",
  "petal-typecheck",
 ]
 
@@ -531,20 +528,15 @@ dependencies = [
 name = "petal-lexer"
 version = "0.1.0"
 dependencies = [
- "petal-span",
+ "petal-core",
 ]
-
-[[package]]
-name = "petal-span"
-version = "0.1.0"
 
 [[package]]
 name = "petal-typecheck"
 version = "0.1.0"
 dependencies = [
  "petal-ast",
- "petal-diagnostic",
- "petal-span",
+ "petal-core",
 ]
 
 [[package]]
