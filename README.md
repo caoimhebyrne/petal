@@ -85,7 +85,3 @@ project may go weeks, or even months, without any commits.
 ## License
 
 This project is licensed under the MIT license, see the [LICENSE](./LICENSE) file for more information.
-
-```
-
-```
