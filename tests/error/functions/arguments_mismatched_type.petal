@@ -1,0 +1,11 @@
+// error: parameter's type is 'i32', but argument has type of 'boolean'
+// error: parameter's type is 'u8', but argument has type of 'i32'
+
+func foo(bar: i32, baz: u8) {}
+
+func main() -> i32 {
+    baz: i32 = 0;
+    // todo(error): it should mention the name of the parameter, not just its expected type
+    foo(true, baz);
+    return 0;
+}
