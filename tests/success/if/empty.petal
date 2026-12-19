@@ -1,0 +1,10 @@
+// exit: 2
+
+func main() -> i32 {
+    foo: i32 = 1;
+
+    if foo == 1 {
+    }
+
+    return 2;
+}

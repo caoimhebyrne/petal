@@ -1,0 +1,15 @@
+// exit: 2
+
+func main() -> i32 {
+    foo: i32 = 0;
+
+    if foo == 1 {
+        return 1;
+    } else {
+        return 2;
+    }
+
+    // todo(typechecker): this return statement should not be needed, because all prior blocks return.
+    //                    we should also move this check from the typechecker to an IR verifier.
+    return 3;
+}
