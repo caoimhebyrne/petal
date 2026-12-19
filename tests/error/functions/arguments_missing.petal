@@ -1,0 +1,8 @@
+// error: function has 1 parameter(s), but 0 argument(s) were passed
+
+func foo(bar: i32) {}
+
+func main() {
+    // todo(error): this should have a better error message that mentions the function name?
+    foo();
+}
