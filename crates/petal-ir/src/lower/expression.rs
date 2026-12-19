@@ -18,9 +18,7 @@ impl IrFunctionBuilder<'_> {
                 self.emit_instruction(expression_type, InstructionKind::IntegerConstant(i64::from(*value)))
             }
 
-            ExpressionKind::FieldAccess(field_access) => {
-                self.visit_field_access_expression(field_access, expression_type)
-            }
+            ExpressionKind::FieldAccess(field_access) => self.visit_field_access_expression(field_access),
 
             ExpressionKind::FunctionCall(function_call) => self
                 .visit_function_call(expression, function_call)
@@ -108,7 +106,18 @@ impl IrFunctionBuilder<'_> {
         }
     }
 
-    fn visit_field_access_expression(&mut self, field_access: &FieldAccess, expression_type: TypeId) -> ValueId {
+    fn visit_field_access_expression(&mut self, field_access: &FieldAccess) -> ValueId {
+        let (field_address, field_type_id) = self.emit_field_access_address(field_access);
+
+        // todo(ir): self.type_is_structure(expression_type)
+        if matches!(self.typechecker_result.types.get(field_type_id), TypeKind::Structure(_)) {
+            field_address
+        } else {
+            self.emit_instruction(field_type_id, InstructionKind::Load(field_address))
+        }
+    }
+
+    fn emit_field_access_address(&mut self, field_access: &FieldAccess) -> (ValueId, TypeId) {
         let receiver_type_id = self.typechecker_result.expression_types[&field_access.receiver.id];
 
         // The receiver will yield the address of a structure, we can then emit the field address for whichever
@@ -122,19 +131,11 @@ impl IrFunctionBuilder<'_> {
             unreachable!("field access receiver does not have field with the expected name?");
         };
 
-        let field_is_structure = matches!(
-            self.typechecker_result.types.get(structure.fields[field_index].r#type),
-            TypeKind::Structure(_)
-        );
+        let field_type_id = structure.fields[field_index].r#type;
+        let receiver_address = self.visit_expression(&field_access.receiver);
+        let field_address = self.emit_field_address(receiver_address, field_index, field_type_id);
 
-        let stack_address = self.visit_expression(&field_access.receiver);
-        let field_address = self.emit_field_address(stack_address, field_index, expression_type);
-
-        if field_is_structure {
-            field_address
-        } else {
-            self.emit_instruction(expression_type, InstructionKind::Load(field_address))
-        }
+        (field_address, field_type_id)
     }
 
     pub(super) fn visit_function_call(
@@ -201,8 +202,6 @@ impl IrFunctionBuilder<'_> {
 
     // todo: this duplicates a lot of code
     pub(super) fn visit_expression_for_assignment(&mut self, expression: &Expression) -> ValueId {
-        let expression_type = self.typechecker_result.expression_types[&expression.id];
-
         match &expression.kind {
             ExpressionKind::IdentifierReference(_) => {
                 let local_id = self.typechecker_result.identifier_locals[&expression.id];
@@ -224,21 +223,8 @@ impl IrFunctionBuilder<'_> {
             }
 
             ExpressionKind::FieldAccess(field_access) => {
-                let receiver_type_id = self.typechecker_result.expression_types[&field_access.receiver.id];
-
-                // The receiver will yield the address of a structure, we can then emit the field address for whichever
-                // index it is at.
-                let TypeKind::Structure(structure_id) = self.typechecker_result.types.get(receiver_type_id) else {
-                    unreachable!("field access receiver should be a structure type");
-                };
-
-                let structure = self.typechecker_result.types.get_structure(*structure_id);
-                let Some(field_index) = structure.fields.iter().position(|it| it.name == field_access.name) else {
-                    unreachable!("field access receiver does not have field with the expected name?");
-                };
-
-                let stack_address = self.visit_expression(&field_access.receiver);
-                self.emit_field_address(stack_address, field_index, expression_type)
+                let (field_address, _) = self.emit_field_access_address(field_access);
+                field_address
             }
 
             _ => unreachable!("cannot assign to this expression kind"),
