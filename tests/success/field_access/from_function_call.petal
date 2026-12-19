@@ -1,0 +1,13 @@
+// exit: 2
+
+type Foo = struct {
+    bar: i32,
+};
+
+func make_foo() -> Foo {
+    return { .bar = 2 };
+}
+
+func main() -> i32 {
+    return make_foo().bar;
+}

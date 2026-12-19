@@ -1,4 +1,5 @@
-use petal_ast::{Expression, ExpressionKind, StructureInitialization};
+use petal_ast::{Expression, ExpressionKind, FieldAccess, StructureInitialization};
+use petal_span::Span;
 
 use crate::{TypeId, TypeKind, Typechecker};
 
@@ -177,7 +178,39 @@ impl Typechecker {
             ExpressionKind::StructureInitialization(initialization) => {
                 self.check_structure_initialization(expression, initialization, expected_type)
             }
+
+            ExpressionKind::FieldAccess(field_access) => self.check_field_access(field_access, expression.span),
         }
+    }
+
+    fn check_field_access(&mut self, field_access: &FieldAccess, span: Span) -> TypeId {
+        let receiver_type_id = self.infer_expression(&field_access.receiver, None);
+
+        // The receiver of the field access should end up having the type of a structure.
+        let TypeKind::Structure(structure_id) = *self.result.types.get(receiver_type_id) else {
+            self.error(
+                span,
+                "field access expressions can only be performed when the receiver is a structure type",
+            );
+
+            return self.result.types.invalid();
+        };
+
+        let structure = self.result.types.get_structure(structure_id);
+
+        let Some(field) = structure.fields.iter().find(|it| it.name == field_access.name) else {
+            self.error(
+                span,
+                format!(
+                    "structure '{}' does not have a field named '{}'",
+                    structure.name, field_access.name
+                ),
+            );
+
+            return self.result.types.invalid();
+        };
+
+        field.r#type
     }
 
     fn check_structure_initialization(

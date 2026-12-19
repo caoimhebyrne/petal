@@ -438,6 +438,25 @@ impl IrFunctionBuilder<'_> {
 
                 stack_address
             }
+
+            ExpressionKind::FieldAccess(field_access) => {
+                let receiver_type_id = self.typechecker_result.expression_types[&field_access.receiver.id];
+
+                // The receiver will yield the address of a structure, we can then emit the field address for whichever
+                // index it is at.
+                let TypeKind::Structure(structure_id) = self.typechecker_result.types.get(receiver_type_id) else {
+                    unreachable!("field access receiver should be a structure type");
+                };
+
+                let structure = self.typechecker_result.types.get_structure(*structure_id);
+                let Some(field_index) = structure.fields.iter().position(|it| it.name == field_access.name) else {
+                    unreachable!("field access receiver does not have field with the expected name?");
+                };
+
+                let stack_address = self.visit_expression(&field_access.receiver);
+                let field_address = self.emit_field_address(stack_address, field_index, expression_type);
+                self.emit_instruction(expression_type, InstructionKind::Load(field_address))
+            }
         }
     }
 

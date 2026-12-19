@@ -17,6 +17,7 @@ pub enum ExpressionKind {
     IdentifierReference(String),
     FunctionCall(FunctionCall),
     StructureInitialization(StructureInitialization),
+    FieldAccess(FieldAccess),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +36,12 @@ pub struct BinaryOperation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StructureInitialization {
     pub fields: HashMap<String, Expression>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldAccess {
+    pub receiver: Box<Expression>,
+    pub name: String,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]

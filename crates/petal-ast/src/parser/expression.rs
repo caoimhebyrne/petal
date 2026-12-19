@@ -1,7 +1,8 @@
 use petal_lexer::{KeywordKind, Token, TokenKind};
 
 use crate::{
-    BinaryOperation, Expression, ExpressionKind, FunctionCall, Operator, StructureInitialization, parser::Parser,
+    BinaryOperation, Expression, ExpressionKind, FieldAccess, FunctionCall, Operator, StructureInitialization,
+    parser::Parser,
 };
 
 impl Parser<'_, '_> {
@@ -16,6 +17,11 @@ impl Parser<'_, '_> {
             // a function call is a post-fix operator, but doesn't fit into the whole "binary operation" concept.
             if kind == TokenKind::OpenParen {
                 left = self.parse_function_call(left)?;
+                continue;
+            }
+
+            if kind == TokenKind::Period {
+                left = self.parse_field_access(left)?;
                 continue;
             }
 
@@ -147,6 +153,22 @@ impl Parser<'_, '_> {
         let value = self.parse_expression()?;
 
         Some((name, value))
+    }
+
+    fn parse_field_access(&mut self, receiver: Expression) -> Option<Expression> {
+        self.expect(TokenKind::Period)?;
+
+        let name_token = self.expect(TokenKind::Identifier)?;
+        let name = name_token.span.slice(self.source).to_string();
+        let span = receiver.span.until(name_token.span);
+
+        Some(self.make_expr(
+            ExpressionKind::FieldAccess(FieldAccess {
+                receiver: receiver.into(),
+                name,
+            }),
+            span,
+        ))
     }
 
     /// Parse a function call expression at the parser's current position.
