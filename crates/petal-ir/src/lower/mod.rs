@@ -339,6 +339,7 @@ impl IrFunctionBuilder<'_> {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn visit_expression(&mut self, expression: &Expression) -> ValueId {
         let expression_type = self.typechecker_result.expression_types[&expression.id];
 
