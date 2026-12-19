@@ -92,6 +92,12 @@ impl Typechecker {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct Local {
+    pub type_id: TypeId,
+    pub is_mutable: bool,
+}
+
 #[derive(Default)]
 pub struct TypecheckerResult {
     pub types: Types,
@@ -104,7 +110,7 @@ pub struct TypecheckerResult {
     //       be both, so two maps is wasteful.
     pub function_calls: HashMap<ExpressionId, FunctionId>,
     pub identifier_locals: HashMap<ExpressionId, LocalId>,
-    pub local_types: HashMap<LocalId, TypeId>,
+    pub locals: HashMap<LocalId, Local>,
     pub diagnostics: Vec<Diagnostic>,
 }
 

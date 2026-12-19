@@ -229,7 +229,7 @@ impl IrFunctionBuilder<'_> {
                 }
 
                 StatementKind::VariableDeclaration(variable_declaration) => {
-                    let value_type_id = self.typechecker_result.local_types[&variable_declaration.local_id];
+                    let value_type_id = self.typechecker_result.locals[&variable_declaration.local_id].type_id;
                     let (stack_variable_id, stack_address) = self.emit_stack_variable(value_type_id);
 
                     // The local for the variable can be referenced by its ID anywhere in the function.

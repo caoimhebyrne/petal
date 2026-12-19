@@ -97,7 +97,7 @@ impl Typechecker {
             ExpressionKind::IdentifierReference(value) => {
                 if let Some(local_id) = self.find_local(value) {
                     self.result.identifier_locals.insert(expression.id, local_id);
-                    self.result.local_types[&local_id] // todo: this should be optional so that we dont panic
+                    self.result.locals[&local_id].type_id
                 } else {
                     self.error(expression.span, format!("variable '{value}' does not exist"));
                     self.result.types.invalid()

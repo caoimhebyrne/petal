@@ -1,6 +1,6 @@
 use petal_ast::{Definition, DefinitionKind, TypeDefinitionKind};
 
-use crate::{Parameter, Signature, Structure, StructureField, TypeKind, Typechecker};
+use crate::{Local, Parameter, Signature, Structure, StructureField, TypeKind, Typechecker};
 
 impl Typechecker {
     pub(super) fn declare_definition(&mut self, definition: &Definition) {
@@ -17,7 +17,10 @@ impl Typechecker {
                     .collect();
 
                 for parameter in &parameters {
-                    self.result.local_types.insert(parameter.local_id, parameter.r#type);
+                    self.result.locals.insert(parameter.local_id, Local {
+                        type_id: parameter.r#type,
+                        is_mutable: false,
+                    });
                 }
 
                 let return_type = match &function.return_type {

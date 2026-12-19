@@ -1,20 +1,45 @@
 use petal_ast::{ExpressionKind, Statement, StatementKind};
 
-use crate::{Typechecker, expression::Context};
+use crate::{Local, Typechecker, expression::Context};
 
 impl Typechecker {
     /// Checks the types involved in the provided statement.
     pub(super) fn check_statement(&mut self, statement: &Statement) {
         match &statement.kind {
             StatementKind::Assignment(assignment) => {
-                if !matches!(assignment.target.kind, ExpressionKind::IdentifierReference(_)) {
+                // fixme: this is soooooooooo messy
+                //
+                // once we add field access and assignment via that, we should have `get_expression_assignment_target`
+                // which will return an error if the expression does not support being an assignment target
+                let ExpressionKind::IdentifierReference(local_name) = &assignment.target.kind else {
                     self.error(assignment.target.span, "cannot assign to this expression");
                     self.infer_expression(&assignment.value, None);
                     return;
+                };
+
+                let Some(local_id) = self.find_local(local_name) else {
+                    self.error(
+                        assignment.target.span,
+                        format!("variable '{local_name}' does not exist"),
+                    );
+                    self.infer_expression(&assignment.value, None);
+                    return;
+                };
+
+                // the target of the expression needs to be assigned the local id
+                self.result.identifier_locals.insert(assignment.target.id, local_id);
+
+                let local = self.result.locals[&local_id];
+                if !local.is_mutable {
+                    self.error(
+                        assignment.target.span,
+                        format!("variable '{local_name}' is not mutable"),
+                    );
+                    self.infer_expression(&assignment.value, Some(local.type_id));
+                    return;
                 }
 
-                let target_type = self.infer_expression(&assignment.target, None);
-                self.check_expression(&assignment.value, target_type, Context::VariableValue);
+                self.check_expression(&assignment.value, local.type_id, Context::VariableValue);
             }
 
             StatementKind::Return(value) => {
@@ -41,9 +66,10 @@ impl Typechecker {
                 self.check_expression(&variable_declaration.value, variable_type, Context::VariableValue);
                 self.declare_local(variable_declaration.name.clone(), variable_declaration.local_id);
 
-                self.result
-                    .local_types
-                    .insert(variable_declaration.local_id, variable_type);
+                self.result.locals.insert(variable_declaration.local_id, Local {
+                    type_id: variable_type,
+                    is_mutable: true,
+                });
             }
 
             StatementKind::Expression(expression) => {
