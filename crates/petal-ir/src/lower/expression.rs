@@ -80,6 +80,18 @@ impl IrFunctionBuilder<'_> {
     }
 
     fn visit_identifier_reference_expression(&mut self, expression: &Expression) -> ValueId {
+        let (value, value_type_id, is_stack) = self.emit_identifier_reference_value_or_address(expression);
+
+        // todo(ir): i hate this
+        if !is_stack || matches!(self.typechecker_result.types.get(value_type_id), TypeKind::Structure(_)) {
+            value
+        } else {
+            self.emit_instruction(value_type_id, InstructionKind::Load(value))
+        }
+    }
+
+    // todo(ir): this function and the semantics around it are too confusing
+    fn emit_identifier_reference_value_or_address(&mut self, expression: &Expression) -> (ValueId, TypeId, bool) {
         let local_id = self.typechecker_result.identifier_locals[&expression.id];
 
         match self.locals[&local_id] {
@@ -93,16 +105,14 @@ impl IrFunctionBuilder<'_> {
 
                 let stack_address =
                     self.emit_instruction(pointer_type_id, InstructionKind::StackAddress(stack_variable_id));
-
-                let stack_variable_type_kind = self.typechecker_result.types.get(stack_variable_type_id);
-                if matches!(stack_variable_type_kind, TypeKind::Structure(_)) {
-                    stack_address
-                } else {
-                    self.emit_instruction(stack_variable_type_id, InstructionKind::Load(stack_address))
-                }
+                (stack_address, stack_variable_type_id, true)
             }
 
-            IrLocal::Value(value_id) => value_id,
+            IrLocal::Value(value_id) => (
+                value_id,
+                self.typechecker_result.expression_types[&expression.id],
+                false,
+            ),
         }
     }
 
@@ -200,26 +210,11 @@ impl IrFunctionBuilder<'_> {
         stack_address
     }
 
-    // todo: this duplicates a lot of code
     pub(super) fn visit_expression_for_assignment(&mut self, expression: &Expression) -> ValueId {
         match &expression.kind {
             ExpressionKind::IdentifierReference(_) => {
-                let local_id = self.typechecker_result.identifier_locals[&expression.id];
-
-                match self.locals[&local_id] {
-                    IrLocal::StackVariable(stack_variable_id) => {
-                        let stack_variable_type_id = self.function.stack_variables[stack_variable_id];
-
-                        let pointer_type_id = self
-                            .typechecker_result
-                            .types
-                            .intern(TypeKind::Pointer(stack_variable_type_id));
-
-                        self.emit_instruction(pointer_type_id, InstructionKind::StackAddress(stack_variable_id))
-                    }
-
-                    IrLocal::Value(value_id) => value_id,
-                }
+                let (stack_address, ..) = self.emit_identifier_reference_value_or_address(expression);
+                stack_address
             }
 
             ExpressionKind::FieldAccess(field_access) => {
