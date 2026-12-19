@@ -1,7 +1,7 @@
 use petal_ast::{Expression, ExpressionKind, FieldAccess, StructureInitialization};
 use petal_span::Span;
 
-use crate::{TypeId, TypeKind, Typechecker};
+use crate::{StructureId, TypeId, TypeKind, Typechecker};
 
 const INTEGER_TYPES: [TypeKind; 8] = [
     TypeKind::UnsignedInteger(8),
@@ -179,11 +179,19 @@ impl Typechecker {
                 self.check_structure_initialization(expression, initialization, expected_type)
             }
 
-            ExpressionKind::FieldAccess(field_access) => self.check_field_access(field_access, expression.span),
+            ExpressionKind::FieldAccess(field_access) => {
+                let Some((structure_id, field_index)) = self.resolve_field_access(field_access, expression.span) else {
+                    return self.result.types.invalid();
+                };
+
+                let structure = self.result.types.get_structure(structure_id);
+                structure.fields[field_index].r#type
+            }
         }
     }
 
-    fn check_field_access(&mut self, field_access: &FieldAccess, span: Span) -> TypeId {
+    /// Attempts to resolve the structure and field index that the [`FieldAccess`] is referring to.
+    fn resolve_field_access(&mut self, field_access: &FieldAccess, span: Span) -> Option<(StructureId, usize)> {
         let receiver_type_id = self.infer_expression(&field_access.receiver, None);
 
         // The receiver of the field access should end up having the type of a structure.
@@ -193,12 +201,12 @@ impl Typechecker {
                 "field access expressions can only be performed when the receiver is a structure type",
             );
 
-            return self.result.types.invalid();
+            return None;
         };
 
         let structure = self.result.types.get_structure(structure_id);
 
-        let Some(field) = structure.fields.iter().find(|it| it.name == field_access.name) else {
+        let Some(field_index) = structure.fields.iter().position(|it| it.name == field_access.name) else {
             self.error(
                 span,
                 format!(
@@ -207,10 +215,10 @@ impl Typechecker {
                 ),
             );
 
-            return self.result.types.invalid();
+            return None;
         };
 
-        field.r#type
+        Some((structure_id, field_index))
     }
 
     fn check_structure_initialization(
