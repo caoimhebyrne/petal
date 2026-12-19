@@ -175,10 +175,30 @@ impl Typechecker {
                 let left = self.infer_expression(&binary_operation.left, expected_type);
                 self.check_expression(&binary_operation.right, left, Context::BinaryOperation);
 
+                // Now that we have verified that the types match, we need to check whether aritmethic or comparison
+                // is supported by the types.
                 if binary_operation.operator.is_comparison() {
-                    self.result.types.boolean()
+                    if self.ty(left).can_compare() {
+                        self.result.types.boolean()
+                    } else {
+                        self.error(
+                            expression.span,
+                            format!("type '{}' does not support comparison", self.ty(left)),
+                        );
+
+                        self.result.types.invalid()
+                    }
                 } else {
-                    left
+                    if self.ty(left).can_do_arithmetic() {
+                        left
+                    } else {
+                        self.error(
+                            expression.span,
+                            format!("type '{}' does not support arithmetic operations", self.ty(left)),
+                        );
+
+                        self.result.types.invalid()
+                    }
                 }
             }
 

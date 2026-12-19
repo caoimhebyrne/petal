@@ -1,0 +1,9 @@
+// error: type 'structure `0`' does not support arithmetic operations
+
+type Foo = struct {};
+
+func test() {
+    foo: Foo = {};
+    bar: Foo = {};
+    baz: Foo = foo - bar;
+}

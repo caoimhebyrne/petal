@@ -22,6 +22,17 @@ impl TypeKind {
     pub fn is_signed_integer(&self) -> bool {
         matches!(self, TypeKind::SignedInteger(_))
     }
+
+    pub fn can_compare(&self) -> bool {
+        matches!(
+            self,
+            TypeKind::Boolean | TypeKind::SignedInteger(_) | TypeKind::UnsignedInteger(_) | TypeKind::Pointer(_)
+        )
+    }
+
+    pub fn can_do_arithmetic(&self) -> bool {
+        matches!(self, TypeKind::SignedInteger(_) | TypeKind::UnsignedInteger(_))
+    }
 }
 
 impl Display for TypeKind {
