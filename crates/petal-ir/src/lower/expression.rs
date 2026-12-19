@@ -199,6 +199,9 @@ impl IrFunctionBuilder<'_> {
 
         let structure = self.typechecker_result.types.get_structure(*structure_id).clone();
 
+        // todo(ir): this is quite wasteful.
+        // in certain situations (like variable declarations), we already have a place on the stack that we want
+        // to use. this creates an extra stack variable (and a copy later on) that we don't need to do.
         let (_, stack_address) = self.emit_stack_variable(expression_type);
 
         for (index, field) in structure.fields.iter().enumerate() {
