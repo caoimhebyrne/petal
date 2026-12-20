@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use petal_ast::{
     Block, ExpressionId, FunctionDefinition, FunctionId, LocalId, ParseResult, TypeDefinitionId, TypeExpression,
+    TypeExpressionKind,
 };
 use petal_core::{Diagnostic, DiagnosticSeverity, Span};
 
@@ -51,7 +52,26 @@ impl Typechecker {
     }
 
     fn resolve(&mut self, expression: &TypeExpression) -> TypeId {
-        let kind = match expression.name.as_str() {
+        match &expression.kind {
+            TypeExpressionKind::Named {
+                name,
+                generic_type_arguments,
+            } => self.resolve_named_type(name, generic_type_arguments, expression.span),
+
+            TypeExpressionKind::Pointer(inner_expression) => {
+                let inner_type_id = self.resolve(inner_expression);
+                self.result.types.intern(TypeKind::Pointer(inner_type_id))
+            }
+        }
+    }
+
+    fn resolve_named_type(&mut self, name: &str, generic_type_arguments: &[TypeExpression], span: Span) -> TypeId {
+        debug_assert!(
+            generic_type_arguments.is_empty(),
+            "generic type arguments are not supported"
+        );
+
+        let kind = match name {
             "i8" => TypeKind::SignedInteger(8),
             "i16" => TypeKind::SignedInteger(16),
             "i32" => TypeKind::SignedInteger(32),
@@ -74,7 +94,7 @@ impl Typechecker {
                     return id;
                 }
 
-                self.error(expression.span, format!("unknown type: '{}'", expression.name));
+                self.error(span, format!("unknown type: '{name}'"));
                 TypeKind::Invalid
             }
         };

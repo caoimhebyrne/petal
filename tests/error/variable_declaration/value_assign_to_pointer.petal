@@ -1,0 +1,5 @@
+// error: value type 'u8' does not match variable's type of 'pointer (?)'
+
+func foo() {
+    foo: *u8 = 0;
+}

@@ -3,7 +3,7 @@ use petal_lexer::{Token, TokenKind};
 
 use crate::{
     Expression, ExpressionId, ExpressionKind, FunctionId, LocalId, Statement, StatementKind, TypeDefinitionId,
-    TypeExpression,
+    TypeExpression, TypeExpressionKind,
 };
 
 mod definition;
@@ -141,7 +141,18 @@ impl Parser<'_, '_> {
 
 impl Parser<'_, '_> {
     fn parse_type_expression(&mut self) -> Option<TypeExpression> {
-        let type_name_token = self.expect(TokenKind::Identifier)?;
+        if let Some(asterisk) = self.eat(TokenKind::Asterisk) {
+            let inner = self.parse_type_expression()?;
+            let span = asterisk.span.until(inner.span);
+
+            return Some(TypeExpression {
+                kind: TypeExpressionKind::Pointer(Box::new(inner)),
+                span,
+            });
+        }
+
+        let name_token = self.expect(TokenKind::Identifier)?;
+        let name = name_token.span.slice(self.source).to_string();
 
         let generic_type_arguments = if self.is(TokenKind::LessThan) {
             self.parse_delimited(
@@ -156,9 +167,11 @@ impl Parser<'_, '_> {
         };
 
         Some(TypeExpression {
-            name: type_name_token.span.slice(self.source).to_string(),
-            generic_type_arguments,
-            span: type_name_token.span,
+            kind: TypeExpressionKind::Named {
+                name,
+                generic_type_arguments,
+            },
+            span: name_token.span,
         })
     }
 

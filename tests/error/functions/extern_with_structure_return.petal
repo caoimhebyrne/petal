@@ -1,0 +1,7 @@
+// error: external functions cannot return structures
+
+type Foo = struct {
+    a: i32,
+};
+
+extern func foo() -> Foo;

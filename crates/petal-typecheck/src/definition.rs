@@ -19,6 +19,14 @@ impl Typechecker {
                     .collect();
 
                 for parameter in &parameters {
+                    // todo(typechecker): this should recursively check (i.e. it cannot be a pointer to a structure).
+                    if function.is_external && matches!(self.ty(parameter.r#type), TypeKind::Structure(_)) {
+                        self.error(
+                            definition.span,
+                            "external functions cannot take structures as parameters",
+                        );
+                    }
+
                     self.result.locals.insert(parameter.local_id, Local {
                         type_id: parameter.r#type,
                         is_mutable: false,
@@ -29,6 +37,11 @@ impl Typechecker {
                     Some(expression) => self.resolve(expression),
                     None => self.result.types.void(),
                 };
+
+                // todo(typechecker): this should recursively check (i.e. it cannot return a pointer to a structure).
+                if function.is_external && matches!(self.ty(return_type), TypeKind::Structure(_)) {
+                    self.error(definition.span, "external functions cannot return structures");
+                }
 
                 let signature = Signature {
                     function_id: function.id,

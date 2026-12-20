@@ -28,16 +28,19 @@ pub struct Function {
 
     /// The blocks that contain instructions within the function.
     pub blocks: IdVec<BlockId, Block>,
+
+    pub is_external: bool,
 }
 
 impl Function {
-    pub fn new(name: String, return_type_id: TypeId) -> Self {
+    pub fn new(name: String, return_type_id: TypeId, is_external: bool) -> Self {
         Self {
             name,
             return_type_id,
             stack_variables: IdVec::default(),
             values: IdVec::default(),
             blocks: IdVec::default(),
+            is_external,
         }
     }
 }

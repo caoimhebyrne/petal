@@ -1,0 +1,7 @@
+// error: external functions cannot take structures as parameters
+
+type Foo = struct {
+    a: i32,
+};
+
+extern func foo(foo: Foo);

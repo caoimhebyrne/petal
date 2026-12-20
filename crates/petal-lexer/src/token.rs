@@ -110,6 +110,7 @@ impl Display for KeywordKind {
             KeywordKind::While => write!(f, "while"),
             KeywordKind::Type => write!(f, "type"),
             KeywordKind::Struct => write!(f, "struct"),
+            KeywordKind::Extern => write!(f, "extern"),
         }
     }
 }
@@ -125,6 +126,7 @@ pub enum KeywordKind {
     While,
     Type,
     Struct,
+    Extern,
 }
 
 impl KeywordKind {
@@ -139,6 +141,7 @@ impl KeywordKind {
             "while" => KeywordKind::While,
             "type" => KeywordKind::Type,
             "struct" => KeywordKind::Struct,
+            "extern" => KeywordKind::Extern,
             _ => return None,
         })
     }

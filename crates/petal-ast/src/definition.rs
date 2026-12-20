@@ -32,6 +32,8 @@ pub struct FunctionDefinition {
 
     /// The body of the function.
     pub body: Block,
+
+    pub is_external: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

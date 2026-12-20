@@ -10,7 +10,7 @@ impl Parser<'_, '_> {
     pub fn parse_definition(&mut self) -> Option<Definition> {
         let token = self.tokens.get(self.cursor).copied()?;
         match &token.kind {
-            TokenKind::Keyword(KeywordKind::Func) => self.parse_function(),
+            TokenKind::Keyword(KeywordKind::Func | KeywordKind::Extern) => self.parse_function(),
             TokenKind::Keyword(KeywordKind::Type) => self.parse_type(),
 
             _ => self.error(token.span, format!("unable to parse definition from token: {token:?}")),
@@ -19,6 +19,8 @@ impl Parser<'_, '_> {
 
     /// Parse a function definition at the parser's current position.
     fn parse_function(&mut self) -> Option<Definition> {
+        let is_external = self.eat(TokenKind::Keyword(KeywordKind::Extern)).is_some();
+
         // The first token must be a the func keyword.
         let keyword_token = self.expect(TokenKind::Keyword(KeywordKind::Func))?;
 
@@ -72,8 +74,20 @@ impl Parser<'_, '_> {
         };
 
         // Then, there must be a block.
-        let body = self.parse_block()?;
-        let span = keyword_token.span.until(body.span);
+        let (body, span) = if is_external {
+            let semicolon = self.expect(TokenKind::Semicolon)?;
+            (
+                Block {
+                    statements: Vec::new(),
+                    span: semicolon.span,
+                },
+                semicolon.span,
+            )
+        } else {
+            let body = self.parse_block()?;
+            let span = keyword_token.span.until(body.span);
+            (body, span)
+        };
 
         Some(Definition {
             kind: DefinitionKind::Function(FunctionDefinition {
@@ -83,6 +97,7 @@ impl Parser<'_, '_> {
                 parameters,
                 return_type,
                 body,
+                is_external,
             }),
             span,
         })

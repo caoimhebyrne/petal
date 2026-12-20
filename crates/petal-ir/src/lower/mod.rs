@@ -56,7 +56,11 @@ impl<'a> IrFunctionBuilder<'a> {
 
         Self {
             current_block_id: None,
-            function: Function::new(signature.name.clone(), signature.return_type),
+            function: Function::new(
+                signature.name.clone(),
+                signature.return_type,
+                function_definition.is_external,
+            ),
             signature,
             function_definition,
             type_arguments,
@@ -201,7 +205,15 @@ impl IrFunctionBuilder<'_> {
 
         self.current_block_id = Some(self.function.blocks.push(Block::new(inputs)));
         self.visit_block(&self.function_definition.body.statements);
-        self.terminate_current_block(Terminator::Return(None));
+
+        // todo(ir): external functions shouldn't have blocks at all, but function parameters are currently defined as
+        //           inputs to blocks. perhaps we should remove the block input concept altogether, and just make
+        //           parameters a part of the function instead?
+        if !self.function.is_external {
+            self.terminate_current_block(Terminator::Return(None));
+        }
+
+        self.current_block_id = None;
     }
 }
 

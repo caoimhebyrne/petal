@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use cranelift::{
-    module::{self, FuncId, Module},
+    module::{self, FuncId, Linkage, Module},
     native,
     object::{ObjectBuilder, ObjectModule},
     prelude::*,
@@ -32,7 +32,13 @@ impl<'a> Codegen<'a> {
     ///
     /// <https://github.com/bytecodealliance/cranelift-jit-demo/blob/main/src/jit.rs>
     fn new(types: &'a Types, object_name: impl Into<Vec<u8>>) -> Self {
-        let flags_builder = settings::builder();
+        let mut flags_builder = settings::builder();
+
+        // Imported symbols must be addressed through the GOT, as some linkers (notably macOS') reject absolute
+        // relocations within the text section.
+        flags_builder
+            .set("is_pic", "true")
+            .expect("failed to enable position-independent code");
 
         let isa_builder = native::builder().expect("host machine is not supported by cranelift");
 
@@ -96,21 +102,31 @@ impl Codegen<'_> {
         // We can have multiple functions with the same name but different signatures, but each function name needs to
         // be unique. We create a mangled name for functions, except for the `main` function, it will always have its
         // true name.
-        let function_name = if function.name == "main" {
-            "main"
+        let function_name = if function.name == "main" || function.is_external {
+            &function.name
         } else {
             &format!("fn_{}_{}", function_id, function.name)
         };
 
+        let linkage = if function.is_external {
+            Linkage::Import
+        } else {
+            Linkage::Export
+        };
+
         let cranelift_function_id = self
             .module
-            .declare_function(function_name, module::Linkage::Export, &signature)
+            .declare_function(function_name, linkage, &signature)
             .expect("failed to declare function");
 
         self.cranelift_function_ids.insert(function_id, cranelift_function_id);
     }
 
     pub fn define_function(&mut self, function_id: FunctionId, function: &Function, dump_backend_ir: bool) {
+        if function.is_external {
+            return;
+        }
+
         let cranelift_function_id = self.cranelift_function_ids[&function_id];
         let declaration = self.module.declarations().get_function_decl(cranelift_function_id);
 
