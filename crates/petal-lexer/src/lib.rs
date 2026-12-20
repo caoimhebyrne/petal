@@ -110,6 +110,17 @@ impl<'a> Lexer<'a> {
 
             '.' => TokenKind::Period,
 
+            '"' => {
+                self.cursor.consume_while(|it| it != '"' && it != '\n');
+
+                // the span of a string includes both of its quotes, so the closing one must be consumed too.
+                if self.cursor.consume_if(|it| it == '"').is_some() {
+                    TokenKind::String
+                } else {
+                    TokenKind::UnterminatedString
+                }
+            }
+
             char if Self::is_identifier_start(char) => {
                 self.cursor.consume_while(Self::is_identifier);
                 TokenKind::Identifier

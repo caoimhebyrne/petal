@@ -16,6 +16,7 @@ pub enum ExpressionKind {
     BinaryOperation(BinaryOperation),
     BooleanLiteral(bool),
     IntegerLiteral(i64),
+    StringLiteral(String),
     IdentifierReference(String),
     FunctionCall(FunctionCall),
     StructureInitialization(StructureInitialization),

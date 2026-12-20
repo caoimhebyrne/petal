@@ -1,0 +1,15 @@
+// exit: 8
+
+func foo() -> string {
+    return "Hello";
+}
+
+func bar() -> string {
+    return "abc";
+}
+
+func main() -> u64 {
+    a: string = foo();
+    b: string = bar();
+    return a.length + b.length;
+}

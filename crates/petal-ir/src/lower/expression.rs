@@ -1,7 +1,7 @@
 use petal_ast::{
     BinaryOperation, Expression, ExpressionKind, FieldAccess, FunctionCall, Operator, StructureInitialization,
 };
-use petal_typecheck::{TypeId, TypeKind};
+use petal_typecheck::{StructureField, TypeId, TypeKind};
 
 use crate::{ArithmethicOperation, Comparison, InstructionKind, IrFunctionBuilder, ValueId, lower::IrLocal};
 
@@ -33,6 +33,8 @@ impl IrFunctionBuilder<'_> {
             ExpressionKind::StructureInitialization(initialization) => {
                 self.visit_structure_initialization_expression(initialization, expression_type)
             }
+
+            ExpressionKind::StringLiteral(value) => self.visit_string_literal_expression(value, expression_type),
         }
     }
 
@@ -191,13 +193,36 @@ impl IrFunctionBuilder<'_> {
         }
     }
 
+    fn visit_string_literal_expression(&mut self, value: &str, expression_type: TypeId) -> ValueId {
+        self.emit_structure(expression_type, |this, field| {
+            let kind = match field.name.as_str() {
+                "pointer" => InstructionKind::DataConstant(value.as_bytes().to_vec()),
+                "length" => InstructionKind::IntegerConstant(value.len().try_into().expect("string is too long")),
+                name => unreachable!("string has an unknown field '{name}'"),
+            };
+
+            this.emit_instruction(field.r#type, kind)
+        })
+    }
+
     fn visit_structure_initialization_expression(
         &mut self,
         initialization: &StructureInitialization,
         expression_type: TypeId,
     ) -> ValueId {
-        let TypeKind::Structure(structure_id) = &self.typechecker_result.types.get(expression_type) else {
-            unreachable!("structure initialization must have a structure type!")
+        self.emit_structure(expression_type, |this, field| {
+            this.visit_expression(&initialization.fields[&field.name])
+        })
+    }
+
+    /// Builds a structure on the stack, using `emit_field` to get the value of each field, and returns its address.
+    fn emit_structure(
+        &mut self,
+        type_id: TypeId,
+        mut emit_field: impl FnMut(&mut Self, &StructureField) -> ValueId,
+    ) -> ValueId {
+        let TypeKind::Structure(structure_id) = self.typechecker_result.types.get(type_id) else {
+            unreachable!("cannot build a structure from a type that isn't one");
         };
 
         let structure = self.typechecker_result.types.get_structure(*structure_id).clone();
@@ -205,10 +230,10 @@ impl IrFunctionBuilder<'_> {
         // todo(ir): this is quite wasteful.
         // in certain situations (like variable declarations), we already have a place on the stack that we want
         // to use. this creates an extra stack variable (and a copy later on) that we don't need to do.
-        let (_, stack_address) = self.emit_stack_variable(expression_type);
+        let (_, stack_address) = self.emit_stack_variable(type_id);
 
         for (index, field) in structure.fields.iter().enumerate() {
-            let value = self.visit_expression(&initialization.fields[&field.name]);
+            let value = emit_field(self, field);
             let field_address = self.emit_field_address(stack_address, index, field.r#type);
             self.emit_store(field_address, value, field.r#type);
         }

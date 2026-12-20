@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use cranelift::{
     codegen::ir::{self, InstBuilder, MemFlagsData, StackSlot, StackSlotData, StackSlotKind, Value, condcodes::IntCC},
     frontend::FunctionBuilder,
-    module::Module,
+    module::{DataDescription, Module},
 };
 use petal_ir::{
     ArithmethicOperation, Block, BlockId, Comparison, Function, Instruction, InstructionKind, StackVariableId,
@@ -115,6 +115,26 @@ impl FunctionCodegen<'_, '_> {
             InstructionKind::IntegerConstant(value) => {
                 let value_type = maybe_value_type.expect("integer constants must have a value type");
                 self.builder.ins().iconst(value_type, *value)
+            }
+
+            InstructionKind::DataConstant(bytes) => {
+                let data_id = self
+                    .codegen
+                    .module
+                    .declare_anonymous_data(false, false)
+                    .expect("failed to declare data object");
+
+                let mut data_description = DataDescription::new();
+                data_description.define(bytes.clone().into_boxed_slice());
+
+                self.codegen
+                    .module
+                    .define_data(data_id, &data_description)
+                    .expect("failed to define data object");
+
+                let global_value = self.codegen.module.declare_data_in_func(data_id, self.builder.func);
+                let pointer_type = self.codegen.module.target_config().pointer_type();
+                self.builder.ins().symbol_value(pointer_type, global_value)
             }
 
             InstructionKind::Load(pointer_value_id) => {

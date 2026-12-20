@@ -71,6 +71,8 @@ pub struct Types {
 
     /// The ID of the built-in [`TypeKind::Invalid`] type.
     invalid: TypeId,
+
+    string: TypeId,
 }
 
 impl Default for Types {
@@ -84,11 +86,33 @@ impl Default for Types {
             void: TypeId(0),
             boolean: TypeId(0),
             invalid: TypeId(0),
+            string: TypeId(0),
         };
 
         types.void = types.intern(TypeKind::Void);
         types.boolean = types.intern(TypeKind::Boolean);
         types.invalid = types.intern(TypeKind::Invalid);
+
+        let u8_type = types.intern(TypeKind::UnsignedInteger(8));
+        let pointer = types.intern(TypeKind::Pointer(u8_type));
+        let length = types.intern(TypeKind::UnsignedInteger(64));
+
+        types.string = types
+            .add_structure(Structure {
+                name: "string".to_string(),
+                fields: vec![
+                    StructureField {
+                        name: "pointer".to_string(),
+                        r#type: pointer,
+                    },
+                    StructureField {
+                        name: "length".to_string(),
+                        r#type: length,
+                    },
+                ],
+            })
+            .expect("string is the first named type");
+
         types
     }
 }
@@ -120,6 +144,10 @@ impl Types {
     /// Return the ID of the built-in [`TypeKind::Invalid`] type.
     pub const fn invalid(&self) -> TypeId {
         self.invalid
+    }
+
+    pub const fn string(&self) -> TypeId {
+        self.string
     }
 
     /// Retrieves the [`TypeKind`] associated with the provided [`TypeId`].

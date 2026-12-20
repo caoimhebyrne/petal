@@ -18,6 +18,7 @@ pub enum InstructionKind {
         base: ValueId,
         index: usize,
     },
+    DataConstant(Vec<u8>),
     Load(ValueId), // must be of a pointer type
     Store(ValueId /* must be of a pointer type */, ValueId),
     Arithmetic {
@@ -40,6 +41,7 @@ impl Display for InstructionKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::IntegerConstant(value) => write!(f, "{value}"),
+            Self::DataConstant(bytes) => write!(f, "<{} byte{}>", bytes.len(), if bytes.len() == 1 { "" } else { "s" }),
             Self::StackAddress(stack_variable_id) => write!(f, "addr.stack {stack_variable_id}"),
             Self::Load(address) => write!(f, "load {address}"),
             Self::Store(address, value_id) => write!(f, "store {value_id}, {address}"),

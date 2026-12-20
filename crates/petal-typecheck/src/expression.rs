@@ -241,6 +241,8 @@ impl Typechecker {
 
                 field.r#type
             }
+
+            ExpressionKind::StringLiteral(_) => self.result.types.string(),
         }
     }
 

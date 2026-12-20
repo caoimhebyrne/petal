@@ -29,6 +29,12 @@ pub enum TokenKind {
     Keyword(KeywordKind),
     Number,
 
+    /// A string literal, the token's span includes the surrounding quotes.
+    String,
+
+    /// A string literal which is missing its closing quote.
+    UnterminatedString,
+
     OpenBrace,
     CloseBrace,
     OpenParen,
@@ -61,6 +67,8 @@ impl Display for TokenKind {
             TokenKind::Identifier => write!(f, "identifier"),
             TokenKind::Keyword(keyword) => write!(f, "keyword `{keyword}`"),
             TokenKind::Number => write!(f, "number"),
+            TokenKind::String => write!(f, "string"),
+            TokenKind::UnterminatedString => write!(f, "unterminated string"),
 
             TokenKind::OpenBrace => write!(f, "`{{`"),
             TokenKind::CloseBrace => write!(f, "`}}`"),
