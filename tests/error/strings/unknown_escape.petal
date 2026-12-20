@@ -1,0 +1,5 @@
+// error: unknown escape sequence '\q' in string literal
+
+func foo() -> string {
+    return "Hello, \q!";
+}

@@ -104,11 +104,7 @@ impl Parser<'_, '_> {
                 Some(self.make_expr(ExpressionKind::IdentifierReference(identifier.to_string()), token.span))
             }
 
-            TokenKind::String => {
-                // the token's span includes the surrounding quotes, but they aren't part of the value.
-                let value = token.span.slice(self.source).trim_matches('"');
-                Some(self.make_expr(ExpressionKind::StringLiteral(value.to_string()), token.span))
-            }
+            TokenKind::String => self.parse_string(token),
 
             TokenKind::UnterminatedString => self.error(token.span, "unterminated string literal"),
 
@@ -149,6 +145,39 @@ impl Parser<'_, '_> {
         };
 
         Some(self.make_expr(ExpressionKind::IntegerLiteral(int), token.span))
+    }
+
+    fn parse_string(&mut self, token: Token) -> Option<Expression> {
+        // the token's span includes the surrounding quotes, but they aren't part of the value.
+        let string = token.span.slice(self.source);
+        let contents = &string[1..string.len() - 1];
+
+        let mut value = String::with_capacity(contents.len());
+        let mut chars = contents.chars();
+
+        while let Some(char) = chars.next() {
+            if char != '\\' {
+                value.push(char);
+                continue;
+            }
+
+            let escaped = chars.next().expect("lexer should not end a string after a backslash");
+            value.push(match escaped {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                '0' => '\0',
+                '\\' | '"' => escaped,
+                _ => {
+                    return self.error(
+                        token.span,
+                        format!("unknown escape sequence '\\{escaped}' in string literal"),
+                    );
+                }
+            });
+        }
+
+        Some(self.make_expr(ExpressionKind::StringLiteral(value), token.span))
     }
 
     fn parse_structure_initialization(&mut self) -> Option<Expression> {

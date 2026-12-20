@@ -111,7 +111,7 @@ impl<'a> Lexer<'a> {
             '.' => TokenKind::Period,
 
             '"' => {
-                self.cursor.consume_while(|it| it != '"' && it != '\n');
+                self.consume_string_contents();
 
                 // the span of a string includes both of its quotes, so the closing one must be consumed too.
                 if self.cursor.consume_if(|it| it == '"').is_some() {
@@ -141,6 +141,21 @@ impl<'a> Lexer<'a> {
         };
 
         Some(kind)
+    }
+
+    /// Advance the cursor to the closing quote of a string, or to wherever the string was cut off if it is missing one.
+    fn consume_string_contents(&mut self) {
+        loop {
+            self.cursor.consume_while(|it| !matches!(it, '"' | '\\' | '\n'));
+
+            if self.cursor.consume_if(|it| it == '\\').is_none() {
+                break;
+            }
+
+            // an escaped character can't end the string, the parser will check whether the escape is valid. strings
+            // can't span multiple lines though, so an escaped newline is still treated as the end of the line.
+            self.cursor.consume_if(|it| it != '\n');
+        }
     }
 
     /// Return whether a character is valid as the start of an identifier.
