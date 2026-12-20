@@ -2,7 +2,7 @@ use petal_lexer::{KeywordKind, TokenKind};
 
 use crate::{
     Block, Definition, DefinitionKind, FunctionDefinition, FunctionParameter, GenericTypeParameter,
-    StructureTypeDefinition, StructureTypeField, TypeDefinition, TypeDefinitionKind, TypeExpression, parser::Parser,
+    StructureTypeDefinition, StructureTypeField, TypeDefinition, TypeDefinitionKind, parser::Parser,
 };
 
 impl Parser<'_, '_> {
@@ -66,12 +66,7 @@ impl Parser<'_, '_> {
 
         // There may be an arrow, which indicates that a return type is being specified.
         let return_type = if self.eat(TokenKind::Arrow).is_some() {
-            let return_type_name_token = self.expect(TokenKind::Identifier)?;
-
-            Some(TypeExpression {
-                name: return_type_name_token.span.slice(self.source).to_string(),
-                span: return_type_name_token.span,
-            })
+            self.parse_type_expression()
         } else {
             None
         };
@@ -106,6 +101,25 @@ impl Parser<'_, '_> {
 
         let name = self.expect(TokenKind::Identifier)?.span.slice(self.source).to_string();
 
+        let generic_type_parameters = if self.is(TokenKind::LessThan) {
+            self.parse_delimited(
+                TokenKind::LessThan,
+                TokenKind::GreaterThan,
+                Some(TokenKind::Comma),
+                |it| {
+                    let name_token = it.expect(TokenKind::Identifier)?;
+                    let name = name_token.span.slice(it.source).to_string();
+                    Some(GenericTypeParameter {
+                        name,
+                        span: name_token.span,
+                    })
+                },
+            )?
+            .0
+        } else {
+            Vec::new()
+        };
+
         self.expect(TokenKind::Equals)?;
 
         let kind = self.parse_structure_type()?;
@@ -116,6 +130,7 @@ impl Parser<'_, '_> {
             kind: DefinitionKind::Type(TypeDefinition {
                 id: self.create_type_definition_id(),
                 name,
+                generic_type_parameters,
                 kind,
             }),
             span: type_token.span.until(semicolon_token.span),

@@ -143,8 +143,21 @@ impl Parser<'_, '_> {
     fn parse_type_expression(&mut self) -> Option<TypeExpression> {
         let type_name_token = self.expect(TokenKind::Identifier)?;
 
+        let generic_type_arguments = if self.is(TokenKind::LessThan) {
+            self.parse_delimited(
+                TokenKind::LessThan,
+                TokenKind::GreaterThan,
+                Some(TokenKind::Comma),
+                Self::parse_type_expression,
+            )?
+            .0
+        } else {
+            Vec::new()
+        };
+
         Some(TypeExpression {
             name: type_name_token.span.slice(self.source).to_string(),
+            generic_type_arguments,
             span: type_name_token.span,
         })
     }

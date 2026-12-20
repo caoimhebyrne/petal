@@ -70,6 +70,7 @@ impl FunctionId {
 pub struct TypeDefinition {
     pub id: TypeDefinitionId,
     pub name: String,
+    pub generic_type_parameters: Vec<GenericTypeParameter>,
     pub kind: TypeDefinitionKind,
 }
 
