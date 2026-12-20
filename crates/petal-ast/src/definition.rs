@@ -22,6 +22,8 @@ pub struct FunctionDefinition {
     /// The name of the function.
     pub name: String,
 
+    pub generic_type_parameters: Vec<GenericTypeParameter>,
+
     /// The parameters of the function.
     pub parameters: Vec<FunctionParameter>,
 
@@ -30,6 +32,12 @@ pub struct FunctionDefinition {
 
     /// The body of the function.
     pub body: Block,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenericTypeParameter {
+    pub name: String,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

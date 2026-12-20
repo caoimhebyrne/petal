@@ -15,7 +15,7 @@ impl Parser<'_, '_> {
 
         while let Some(kind) = self.nth(0) {
             // a function call is a post-fix operator, but doesn't fit into the whole "binary operation" concept.
-            if kind == TokenKind::OpenParen {
+            if kind == TokenKind::OpenParen || self.is_generic_call() {
                 left = self.parse_function_call(left)?;
                 continue;
             }
@@ -50,6 +50,26 @@ impl Parser<'_, '_> {
         }
 
         Some(left)
+    }
+
+    /// Returns whether the parser is at the type arguments of a function call, e.g. `<A, B>(`.
+    fn is_generic_call(&self) -> bool {
+        if !self.is(TokenKind::LessThan) {
+            return false;
+        }
+
+        let mut n = 1;
+        while self.nth(n) == Some(TokenKind::Identifier) {
+            n += 1;
+
+            if self.nth(n) != Some(TokenKind::Comma) {
+                break;
+            }
+
+            n += 1;
+        }
+
+        self.nth(n) == Some(TokenKind::GreaterThan) && self.nth(n + 1) == Some(TokenKind::OpenParen)
     }
 
     fn peek_binary_operator(&self) -> Option<Operator> {
@@ -173,6 +193,18 @@ impl Parser<'_, '_> {
 
     /// Parse a function call expression at the parser's current position.
     pub(super) fn parse_function_call(&mut self, callee: Expression) -> Option<Expression> {
+        let generic_type_arguments = if self.is(TokenKind::LessThan) {
+            self.parse_delimited(
+                TokenKind::LessThan,
+                TokenKind::GreaterThan,
+                Some(TokenKind::Comma),
+                Self::parse_type_expression,
+            )?
+            .0
+        } else {
+            Vec::new()
+        };
+
         let (arguments, span) = self.parse_delimited(
             TokenKind::OpenParen,
             TokenKind::CloseParen,
@@ -185,6 +217,7 @@ impl Parser<'_, '_> {
         Some(self.make_expr(
             ExpressionKind::FunctionCall(FunctionCall {
                 callee: Box::new(callee),
+                generic_type_arguments,
                 arguments,
             }),
             span,

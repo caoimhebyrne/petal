@@ -42,7 +42,7 @@ impl IrFunctionBuilder<'_> {
 
     fn visit_assignment_statement(&mut self, assignment: &AssignmentStatement) {
         let receiver = self.visit_expression_for_assignment_receiver(&assignment.target);
-        let value_type = self.typechecker_result.expression_types[&assignment.value.id];
+        let value_type = self.expression_type(&assignment.value);
         let value_id = self.visit_expression(&assignment.value);
 
         self.emit_store(receiver, value_id, value_type);
@@ -100,7 +100,9 @@ impl IrFunctionBuilder<'_> {
     }
 
     fn visit_variable_declaration_statement(&mut self, variable_declaration: &VariableDeclarationStatement) {
-        let value_type_id = self.typechecker_result.locals[&variable_declaration.local_id].type_id;
+        let value_type_id =
+            self.substitute_generic_type(self.typechecker_result.locals[&variable_declaration.local_id].type_id);
+
         let (stack_variable_id, stack_address) = self.emit_stack_variable(value_type_id);
 
         // The local for the variable can be referenced by its ID anywhere in the function.

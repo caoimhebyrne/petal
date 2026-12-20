@@ -1,5 +1,7 @@
 use std::{collections::HashMap, fmt::Display};
 
+use petal_ast::FunctionId;
+
 /// A unique ID assigned to a [`TypeKind`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TypeId(u32);
@@ -15,6 +17,7 @@ pub enum TypeKind {
     SignedInteger(u8),
     UnsignedInteger(u8),
     Structure(StructureId),
+    Generic { function: FunctionId, index: u32 },
     Invalid,
 }
 
@@ -43,6 +46,7 @@ impl Display for TypeKind {
             Self::Pointer(_) => write!(f, "pointer (?)"),
             Self::SignedInteger(bits) => write!(f, "i{bits}"),
             Self::UnsignedInteger(bits) => write!(f, "u{bits}"),
+            Self::Generic { index, .. } => write!(f, "generic.{index}"),
             Self::Structure(id) => write!(f, "structure `{}`", id.0),
             Self::Invalid => write!(f, "<invalid>"),
         }
@@ -90,6 +94,19 @@ impl Default for Types {
 }
 
 impl Types {
+    pub fn substitute_generic_type(&mut self, id: TypeId, type_arguments: &[TypeId]) -> TypeId {
+        match *self.get(id) {
+            TypeKind::Generic { index, .. } => type_arguments[index as usize],
+
+            TypeKind::Pointer(inner) => {
+                let inner = self.substitute_generic_type(inner, type_arguments);
+                self.intern(TypeKind::Pointer(inner))
+            }
+
+            _ => id,
+        }
+    }
+
     /// Return the ID of the built-in [`TypeKind::Void`] type.
     pub const fn void(&self) -> TypeId {
         self.void

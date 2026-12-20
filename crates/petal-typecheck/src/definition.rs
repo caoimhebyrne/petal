@@ -6,6 +6,8 @@ impl Typechecker {
     pub(super) fn declare_definition(&mut self, definition: &Definition) {
         match &definition.kind {
             DefinitionKind::Function(function) => {
+                self.declare_generic_types(function);
+
                 let parameters: Vec<Parameter> = function
                     .parameters
                     .iter()
@@ -33,9 +35,11 @@ impl Typechecker {
                     name: function.name.clone(),
                     parameters,
                     return_type,
+                    generic_type_parameter_count: function.generic_type_parameters.len(),
                 };
 
                 self.result.function_signatures.insert(function.id, signature);
+                self.generic_types.clear();
             }
 
             DefinitionKind::Type(r#type) => {
@@ -70,12 +74,16 @@ impl Typechecker {
                     "tried to check a function definition, but the last one did not clean up properly"
                 );
 
+                self.declare_generic_types(function);
+
                 // fixme(clone): bad
                 let signature = self.result.function_signatures[&function.id].clone();
 
                 self.return_type = Some(signature.return_type);
                 self.check_block(&function.body, Some(&signature.parameters));
                 self.return_type = None;
+
+                self.generic_types.clear();
             }
 
             DefinitionKind::Type(r#type) => {

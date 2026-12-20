@@ -7,7 +7,7 @@ use crate::{ArithmethicOperation, Comparison, InstructionKind, IrFunctionBuilder
 
 impl IrFunctionBuilder<'_> {
     pub(super) fn visit_expression(&mut self, expression: &Expression) -> ValueId {
-        let expression_type = self.typechecker_result.expression_types[&expression.id];
+        let expression_type = self.expression_type(expression);
 
         match &expression.kind {
             ExpressionKind::BinaryOperation(binary_operation) => {
@@ -108,11 +108,7 @@ impl IrFunctionBuilder<'_> {
                 (stack_address, stack_variable_type_id, true)
             }
 
-            IrLocal::Value(value_id) => (
-                value_id,
-                self.typechecker_result.expression_types[&expression.id],
-                false,
-            ),
+            IrLocal::Value(value_id) => (value_id, self.expression_type(expression), false),
         }
     }
 
@@ -128,7 +124,7 @@ impl IrFunctionBuilder<'_> {
     }
 
     fn emit_field_access_address(&mut self, field_access: &FieldAccess) -> (ValueId, TypeId) {
-        let receiver_type_id = self.typechecker_result.expression_types[&field_access.receiver.id];
+        let receiver_type_id = self.expression_type(&field_access.receiver);
 
         // The receiver will yield the address of a structure, we can then emit the field address for whichever
         // index it is at.
@@ -153,10 +149,17 @@ impl IrFunctionBuilder<'_> {
         expression: &Expression,
         function_call: &FunctionCall,
     ) -> Option<ValueId> {
-        let expression_type = self.typechecker_result.expression_types[&expression.id];
+        let expression_type = self.expression_type(expression);
 
-        let ast_function_id = self.typechecker_result.function_calls[&expression.id];
-        let function_id = self.function_ids[&ast_function_id];
+        let call = self.typechecker_result.function_calls[&expression.id].clone();
+
+        let type_arguments = call
+            .type_arguments
+            .iter()
+            .map(|it| self.substitute_generic_type(*it))
+            .collect();
+
+        let function_id = self.instances.get_or_queue((call.function_id, type_arguments));
 
         let mut arguments: Vec<ValueId> = function_call
             .arguments

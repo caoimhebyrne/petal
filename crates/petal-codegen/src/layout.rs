@@ -41,6 +41,8 @@ impl Layout {
                 }
             }
 
+            TypeKind::Generic { .. } => unreachable!("generic type should've been removed during IR generation"),
+
             TypeKind::Void => unreachable!("cannot get layout of void type"),
 
             TypeKind::Invalid => unreachable!("cannot get layout of invalid type"),

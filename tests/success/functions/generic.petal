@@ -1,0 +1,10 @@
+// exit: 5
+
+func foo<T>(foo: T) -> T {
+    return foo;
+}
+
+func main() -> i32 {
+    bar: u8 = foo<u8>(2);
+    return foo<i32>(5);
+}

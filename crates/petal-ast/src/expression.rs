@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use petal_core::Span;
 
+use crate::TypeExpression;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Expression {
     pub id: ExpressionId,
@@ -24,6 +26,7 @@ pub enum ExpressionKind {
 pub struct FunctionCall {
     pub callee: Box<Expression>,
     pub arguments: Vec<Expression>,
+    pub generic_type_arguments: Vec<TypeExpression>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,3 +1,4 @@
+mod instances;
 pub mod instruction;
 mod lower;
 pub mod print;
@@ -6,41 +7,32 @@ pub mod program;
 use std::collections::HashMap;
 
 use petal_ast::{Definition, DefinitionKind, FunctionDefinition};
-use petal_core::Id;
 use petal_typecheck::TypecheckerResult;
 
-use crate::lower::IrFunctionBuilder;
+use crate::{instances::Instances, lower::IrFunctionBuilder};
 pub use crate::{instruction::*, print::*, program::*};
 
 pub fn lower(typechecker_result: &mut TypecheckerResult, definitions: &[Definition]) -> Program {
     let mut program = Program::default();
-
-    let functions: Vec<&FunctionDefinition> = definitions
-        .iter()
-        .filter_map(|it| match &it.kind {
-            DefinitionKind::Function(function) => Some(function),
-            DefinitionKind::Type(_) => None,
-        })
-        .collect();
-
-    let function_ids: HashMap<petal_ast::FunctionId, FunctionId> = functions
-        .iter()
-        .enumerate()
-        .map(|(i, function)| (function.id, FunctionId::from_index(i)))
-        .collect();
+    let mut instances = Instances::default();
+    let mut functions: HashMap<petal_ast::FunctionId, &FunctionDefinition> = HashMap::new();
 
     for definition in definitions {
-        match &definition.kind {
-            DefinitionKind::Function(function_definition) => {
-                let mut builder = IrFunctionBuilder::new(function_definition, &function_ids, typechecker_result);
-                builder.visit();
-                program.functions.push(builder.finish());
-            }
+        let DefinitionKind::Function(function) = &definition.kind else {
+            continue;
+        };
 
-            // Type definitions are not lowered into IR directly. The types that they define will be handled when
-            // they are used.
-            DefinitionKind::Type(_) => {}
+        functions.insert(function.id, function);
+        if function.generic_type_parameters.is_empty() {
+            instances.get_or_queue((function.id, Vec::new()));
         }
+    }
+
+    while let Some((function_id, type_arguments)) = instances.queue.pop_front() {
+        let function = functions[&function_id];
+        let mut builder = IrFunctionBuilder::new(function, type_arguments, &mut instances, typechecker_result);
+        builder.visit();
+        program.functions.push(builder.finish());
     }
 
     program

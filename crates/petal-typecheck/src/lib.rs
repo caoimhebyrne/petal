@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use petal_ast::{Block, ExpressionId, FunctionId, LocalId, ParseResult, TypeDefinitionId, TypeExpression};
+use petal_ast::{
+    Block, ExpressionId, FunctionDefinition, FunctionId, LocalId, ParseResult, TypeDefinitionId, TypeExpression,
+};
 use petal_core::{Diagnostic, DiagnosticSeverity, Span};
 
 pub use self::{signature::*, r#type::*};
@@ -15,11 +17,23 @@ mod r#type;
 #[derive(Default)]
 struct Typechecker {
     pub result: TypecheckerResult,
+    generic_types: HashMap<String, TypeId>,
     return_type: Option<TypeId>,
     scopes: Vec<scope::Scope>,
 }
 
 impl Typechecker {
+    fn declare_generic_types(&mut self, function: &FunctionDefinition) {
+        for (index, parameter) in (0..).zip(&function.generic_type_parameters) {
+            let type_id = self.result.types.intern(TypeKind::Generic {
+                function: function.id,
+                index,
+            });
+
+            self.generic_types.insert(parameter.name.clone(), type_id);
+        }
+    }
+
     fn check_block(&mut self, block: &Block, parameters: Option<&Vec<Parameter>>) {
         self.push_scope();
 
@@ -52,6 +66,10 @@ impl Typechecker {
             "void" => TypeKind::Void,
 
             name => {
+                if let Some(id) = self.generic_types.get(name) {
+                    return *id;
+                }
+
                 if let Some(id) = self.result.types.get_by_name(name) {
                     return id;
                 }
@@ -143,6 +161,12 @@ pub struct Local {
     pub is_mutable: bool,
 }
 
+#[derive(Clone)]
+pub struct Call {
+    pub function_id: FunctionId,
+    pub type_arguments: Vec<TypeId>,
+}
+
 #[derive(Default)]
 pub struct TypecheckerResult {
     pub types: Types,
@@ -153,7 +177,7 @@ pub struct TypecheckerResult {
     pub function_signatures: HashMap<FunctionId, Signature>,
     // todo: resolution or something? an expression either has a function call, or an identifier binding, and it cannot
     //       be both, so two maps is wasteful.
-    pub function_calls: HashMap<ExpressionId, FunctionId>,
+    pub function_calls: HashMap<ExpressionId, Call>,
     pub identifier_locals: HashMap<ExpressionId, LocalId>,
     pub locals: HashMap<LocalId, Local>,
     pub diagnostics: Vec<Diagnostic>,

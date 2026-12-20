@@ -1,6 +1,6 @@
 use petal_ast::{Expression, ExpressionKind, FieldAccess, StructureInitialization};
 
-use crate::{Local, StructureField, TypeId, TypeKind, Typechecker};
+use crate::{Call, Local, StructureField, TypeId, TypeKind, Typechecker};
 
 const INTEGER_TYPES: [TypeKind; 8] = [
     TypeKind::UnsignedInteger(8),
@@ -113,7 +113,7 @@ impl Typechecker {
                     return self.result.types.invalid();
                 };
 
-                let Some((function_id, signature)) =
+                let Some((function_id, mut signature)) =
                     self.find_closest_function(function_name, function_call.arguments.len(), |it, i, expected_type| {
                         let diagnostic_count = it.result.diagnostics.len();
 
@@ -143,7 +143,33 @@ impl Typechecker {
                     return self.result.types.invalid();
                 };
 
-                self.result.function_calls.insert(expression.id, function_id);
+                let type_arguments: Vec<TypeId> = function_call
+                    .generic_type_arguments
+                    .iter()
+                    .map(|it| self.resolve(it))
+                    .collect();
+
+                if type_arguments.len() != signature.generic_type_parameter_count {
+                    self.error(
+                        expression.span,
+                        format!(
+                            "function has {} generic type parameter(s), but {} type argument(s) were passed",
+                            signature.generic_type_parameter_count,
+                            type_arguments.len()
+                        ),
+                    );
+
+                    return self.result.types.invalid();
+                }
+
+                signature = signature.with_type_arguments(&mut self.result.types, &type_arguments);
+
+                let call = Call {
+                    function_id,
+                    type_arguments,
+                };
+
+                self.result.function_calls.insert(expression.id, call);
 
                 if signature.parameters.len() != function_call.arguments.len() {
                     self.error(

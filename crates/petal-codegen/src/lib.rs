@@ -66,6 +66,8 @@ impl Codegen<'_> {
             TypeKind::Boolean => types::I8,
             TypeKind::Pointer(_) => self.module.target_config().pointer_type(),
 
+            TypeKind::Generic { .. } => unreachable!("generic type should've been removed during IR generation"),
+
             TypeKind::Structure(_) => unreachable!("structure cannot be used as a value type"),
             TypeKind::Void => unreachable!("void cannot be used as a value type"),
             TypeKind::Invalid => unreachable!("encountered invalid type kind"),

@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use petal_ast::{FunctionDefinition, LocalId, Statement};
-use petal_typecheck::{TypeId, TypeKind, TypecheckerResult};
+use petal_ast::{Expression, FunctionDefinition, LocalId, Statement};
+use petal_typecheck::{Signature, TypeId, TypeKind, TypecheckerResult};
 
 use crate::{
-    ArithmethicOperation, Block, BlockId, Comparison, Function, FunctionId, Instruction, InstructionKind,
+    ArithmethicOperation, Block, BlockId, Comparison, Function, Instances, Instruction, InstructionKind,
     StackVariableId, Terminator, ValueId,
 };
 
@@ -18,8 +18,11 @@ pub(super) struct IrFunctionBuilder<'a> {
     /// The function being built.
     function: Function,
 
-    /// A map of AST function ID to its IR ID.
-    function_ids: &'a HashMap<petal_ast::FunctionId, FunctionId>,
+    instances: &'a mut Instances,
+
+    signature: Signature,
+
+    type_arguments: Vec<TypeId>,
 
     /// The AST function definition that the function is being built from.
     function_definition: &'a FunctionDefinition,
@@ -43,20 +46,35 @@ enum IrLocal {
 impl<'a> IrFunctionBuilder<'a> {
     pub fn new(
         function_definition: &'a FunctionDefinition,
-        function_ids: &'a HashMap<petal_ast::FunctionId, FunctionId>,
+        type_arguments: Vec<TypeId>,
+        instances: &'a mut Instances,
         typechecker_result: &'a mut TypecheckerResult,
     ) -> Self {
-        let signature = &typechecker_result.function_signatures[&function_definition.id];
+        let signature = typechecker_result.function_signatures[&function_definition.id]
+            .clone()
+            .with_type_arguments(&mut typechecker_result.types, &type_arguments);
 
         Self {
             current_block_id: None,
             function: Function::new(signature.name.clone(), signature.return_type),
+            signature,
             function_definition,
-            function_ids,
+            type_arguments,
+            instances,
             locals: HashMap::default(),
             sret: None,
             typechecker_result,
         }
+    }
+
+    fn substitute_generic_type(&mut self, type_id: TypeId) -> TypeId {
+        self.typechecker_result
+            .types
+            .substitute_generic_type(type_id, &self.type_arguments)
+    }
+
+    fn expression_type(&mut self, expression: &Expression) -> TypeId {
+        self.substitute_generic_type(self.typechecker_result.expression_types[&expression.id])
     }
 }
 
@@ -141,28 +159,26 @@ impl IrFunctionBuilder<'_> {
     }
 
     pub fn visit(&mut self) {
-        let signature = &self.typechecker_result.function_signatures[&self.function_definition.id];
-
         // Before we enter the block of the function, we need to collect the parameters as values.
-        let mut inputs: Vec<ValueId> = Vec::with_capacity(signature.parameters.len());
+        let mut inputs: Vec<ValueId> = Vec::with_capacity(self.signature.parameters.len());
 
         // Functions that return a structure have an additional first parameter, the sret.
-        let return_type_kind = self.typechecker_result.types.get(signature.return_type);
+        let return_type_kind = self.typechecker_result.types.get(self.signature.return_type);
         if matches!(return_type_kind, TypeKind::Structure(_)) {
             let pointer_type_id = self
                 .typechecker_result
                 .types
-                .intern(TypeKind::Pointer(signature.return_type));
+                .intern(TypeKind::Pointer(self.signature.return_type));
 
             let value_id = self.function.values.push(pointer_type_id);
             inputs.push(value_id);
-            self.sret = Some((value_id, signature.return_type));
+            self.sret = Some((value_id, self.signature.return_type));
 
             // the return type is now void
             self.function.return_type_id = self.typechecker_result.types.void();
         }
 
-        for parameter in &signature.parameters {
+        for parameter in &self.signature.parameters {
             // The AST contains value types of structures, but we don't deal with that in the IR. Any structures
             // now become pointers to the structure type.
             let type_id = if matches!(

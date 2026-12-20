@@ -1,8 +1,8 @@
 use petal_lexer::{KeywordKind, TokenKind};
 
 use crate::{
-    Block, Definition, DefinitionKind, FunctionDefinition, FunctionParameter, StructureTypeDefinition,
-    StructureTypeField, TypeDefinition, TypeDefinitionKind, TypeExpression, parser::Parser,
+    Block, Definition, DefinitionKind, FunctionDefinition, FunctionParameter, GenericTypeParameter,
+    StructureTypeDefinition, StructureTypeField, TypeDefinition, TypeDefinitionKind, TypeExpression, parser::Parser,
 };
 
 impl Parser<'_, '_> {
@@ -24,6 +24,25 @@ impl Parser<'_, '_> {
 
         // Then, there must be the name of the function.
         let name_token = self.expect(TokenKind::Identifier)?;
+
+        let generic_type_parameters = if self.is(TokenKind::LessThan) {
+            self.parse_delimited(
+                TokenKind::LessThan,
+                TokenKind::GreaterThan,
+                Some(TokenKind::Comma),
+                |it| {
+                    let name_token = it.expect(TokenKind::Identifier)?;
+                    let name = name_token.span.slice(it.source).to_string();
+                    Some(GenericTypeParameter {
+                        name,
+                        span: name_token.span,
+                    })
+                },
+            )?
+            .0
+        } else {
+            Vec::new()
+        };
 
         let (parameters, _) = self.parse_delimited(
             TokenKind::OpenParen,
@@ -65,6 +84,7 @@ impl Parser<'_, '_> {
             kind: DefinitionKind::Function(FunctionDefinition {
                 id: self.create_func_id(),
                 name: name_token.span.slice(self.source).to_string(),
+                generic_type_parameters,
                 parameters,
                 return_type,
                 body,
