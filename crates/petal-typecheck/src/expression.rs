@@ -27,38 +27,21 @@ fn fits(kind: TypeKind, value: i64) -> bool {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum Context {
-    BinaryOperation,
-    Condition,
-    ReturnValue,
-    FunctionArgument,
-    VariableValue,
-}
-
-impl Context {
-    fn message(self, expected: TypeKind, found: TypeKind) -> String {
-        match self {
-            Self::BinaryOperation => format!(
-                "right side of binary operation is '{found}', which does not match the left side of '{expected}'"
-            ),
-            Self::Condition => format!("condition in if statement must evaluate to a boolean type, but got '{found}'"),
-            Self::ReturnValue => {
-                format!("cannot return value of type '{found}' from function with return type '{expected}'")
-            }
-            Self::FunctionArgument => format!("parameter's type is '{expected}', but argument has type of '{found}'"),
-            Self::VariableValue => format!("value type '{found}' does not match variable's type of '{expected}'"),
-        }
-    }
-}
-
 impl Typechecker {
-    pub(super) fn check_expression(&mut self, expression: &Expression, expected: TypeId, context: Context) -> TypeId {
+    pub(super) fn check_expression(&mut self, expression: &Expression, expected: TypeId) -> TypeId {
         let type_id = self.infer_expression(expression, Some(expected));
-        if !self.types_match(type_id, expected) {
-            let message = context.message(self.ty(expected), self.ty(type_id));
-            self.error(expression.span, message);
+
+        if !type_id.matches(expected) {
+            self.error(
+                expression.span,
+                format!(
+                    "expected type '{}', but got a value of type '{}'",
+                    self.result.types.display(expected),
+                    self.result.types.display(type_id)
+                ),
+            );
         }
+
         type_id
     }
 
@@ -81,10 +64,13 @@ impl Typechecker {
                     Some(kind) if INTEGER_TYPES.contains(&kind) => {
                         self.error(
                             expression.span,
-                            format!("integer literal `{value}` does not fit in '{kind}'"),
+                            format!(
+                                "integer literal `{value}` does not fit in type '{}'",
+                                self.result.types.display_kind(kind)
+                            ),
                         );
 
-                        return self.result.types.invalid();
+                        return TypeId::INVALID;
                     }
 
                     // otherwise, we will pick the best integer type that fits the value
@@ -96,7 +82,7 @@ impl Typechecker {
 
             ExpressionKind::IdentifierReference(value) => {
                 let Some(local) = self.resolve_local_from_identifier_reference(expression, value) else {
-                    return self.result.types.invalid();
+                    return TypeId::INVALID;
                 };
 
                 local.type_id
@@ -110,7 +96,7 @@ impl Typechecker {
                         "this expression is not supported as a function callee at the moment",
                     );
 
-                    return self.result.types.invalid();
+                    return TypeId::INVALID;
                 };
 
                 let Some((function_id, mut signature)) =
@@ -132,15 +118,15 @@ impl Typechecker {
                         // would not work properly, see `tests/success/functions/overloading.petal`.
                         it.result.diagnostics.drain(diagnostic_count..);
 
-                        if expression_type == it.result.types.invalid() {
+                        if expression_type == TypeId::INVALID {
                             return None;
                         }
 
                         Some(expression_type)
                     })
                 else {
-                    self.error(expression.span, "function call to '{function_name}' is too ambiguous. either too many functions exist, or no matching functions exist");
-                    return self.result.types.invalid();
+                    self.error(expression.span, format!("function call to '{function_name}' is too ambiguous. either too many functions exist, or no matching functions exist"));
+                    return TypeId::INVALID;
                 };
 
                 let type_arguments: Vec<TypeId> = function_call
@@ -159,7 +145,7 @@ impl Typechecker {
                         ),
                     );
 
-                    return self.result.types.invalid();
+                    return TypeId::INVALID;
                 }
 
                 signature = signature.with_type_arguments(&mut self.result.types, &type_arguments);
@@ -189,7 +175,7 @@ impl Typechecker {
 
                     // The argument type might've been inferred already from the call to `find_closest_function`. Now,
                     // we
-                    self.check_expression(argument, parameter.r#type, Context::FunctionArgument);
+                    self.check_expression(argument, parameter.r#type);
                 }
 
                 signature.return_type
@@ -199,20 +185,20 @@ impl Typechecker {
                 // we can infer the expression on the left, and then use that to check it against the expression
                 // on the right
                 let left = self.infer_expression(&binary_operation.left, expected_type);
-                self.check_expression(&binary_operation.right, left, Context::BinaryOperation);
+                self.check_expression(&binary_operation.right, left);
 
                 // Now that we have verified that the types match, we need to check whether aritmethic or comparison
                 // is supported by the types.
                 if binary_operation.operator.is_comparison() {
                     if self.ty(left).can_compare() {
-                        self.result.types.boolean()
+                        TypeId::BOOLEAN
                     } else {
                         self.error(
                             expression.span,
-                            format!("type '{}' does not support comparison", self.ty(left)),
+                            format!("type '{}' does not support comparison", self.result.types.display(left)),
                         );
 
-                        self.result.types.invalid()
+                        TypeId::INVALID
                     }
                 } else {
                     if self.ty(left).can_do_arithmetic() {
@@ -220,15 +206,18 @@ impl Typechecker {
                     } else {
                         self.error(
                             expression.span,
-                            format!("type '{}' does not support arithmetic operations", self.ty(left)),
+                            format!(
+                                "type '{}' does not support arithmetic operations",
+                                self.result.types.display(left)
+                            ),
                         );
 
-                        self.result.types.invalid()
+                        TypeId::INVALID
                     }
                 }
             }
 
-            ExpressionKind::BooleanLiteral(_) => self.result.types.boolean(),
+            ExpressionKind::BooleanLiteral(_) => TypeId::BOOLEAN,
 
             ExpressionKind::StructureInitialization(initialization) => {
                 self.check_structure_initialization(expression, initialization, expected_type)
@@ -236,13 +225,16 @@ impl Typechecker {
 
             ExpressionKind::FieldAccess(field_access) => {
                 let Some(field) = self.resolve_field_access(expression, field_access) else {
-                    return self.result.types.invalid();
+                    return TypeId::INVALID;
                 };
 
                 field.r#type
             }
 
-            ExpressionKind::StringLiteral(_) => self.result.types.string(),
+            ExpressionKind::StringLiteral(_) => {
+                self.error(expression.span, "string literals are not supported yet");
+                TypeId::INVALID
+            }
         }
     }
 
@@ -309,13 +301,19 @@ impl Typechecker {
                 expression.span,
                 "unable to check structure initialization expression without an expected type id",
             );
-            return self.result.types.invalid();
+            return TypeId::INVALID;
         };
 
         let expected_type_kind = self.result.types.get(expected_type_id);
         let TypeKind::Structure(structure_id) = *expected_type_kind else {
-            self.error(expression.span, format!("unable to check structure initialization expression when the expected type is '{expected_type_kind}'"));
-            return self.result.types.invalid();
+            self.error(
+                expression.span,
+                format!(
+                    "unable to check structure initialization expression when the expected type is '{}'",
+                    self.result.types.display_kind(*expected_type_kind)
+                ),
+            );
+            return TypeId::INVALID;
         };
 
         let structure = self.result.types.get_structure(structure_id).clone(); // fixme: clone
@@ -338,7 +336,7 @@ impl Typechecker {
                 continue;
             };
 
-            self.check_expression(initialization_value, field.r#type, Context::VariableValue);
+            self.check_expression(initialization_value, field.r#type);
         }
 
         // Now that we have checked all of the fields in the initialization, we can loop over the fields in the

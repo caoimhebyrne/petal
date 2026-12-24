@@ -1,4 +1,4 @@
-// error: value type 'boolean' does not match variable's type of 'i32'
+// error: expected type 'i32', but got a value of type 'boolean'
 
 type Foo = struct {
     bar: i32,

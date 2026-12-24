@@ -1,4 +1,4 @@
-// error: type 'structure `1`' does not support arithmetic operations
+// error: type 'Foo' does not support arithmetic operations
 
 type Foo = struct {};
 

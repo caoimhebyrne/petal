@@ -6,6 +6,17 @@ use petal_ast::FunctionId;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TypeId(u32);
 
+impl TypeId {
+    pub const INVALID: TypeId = TypeId(0);
+    pub const VOID: TypeId = TypeId(1);
+    pub const BOOLEAN: TypeId = TypeId(2);
+    pub const STRING: TypeId = TypeId(3);
+
+    pub fn matches(self, other: TypeId) -> bool {
+        self == other || self == TypeId::INVALID || other == TypeId::INVALID
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StructureId(u32);
 
@@ -38,17 +49,25 @@ impl TypeKind {
     }
 }
 
-impl Display for TypeKind {
+pub struct TypeDisplay<'a> {
+    types: &'a Types,
+    type_kind: TypeKind,
+}
+
+impl Display for TypeDisplay<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Void => write!(f, "void"),
-            Self::Boolean => write!(f, "boolean"),
-            Self::Pointer(_) => write!(f, "pointer (?)"),
-            Self::SignedInteger(bits) => write!(f, "i{bits}"),
-            Self::UnsignedInteger(bits) => write!(f, "u{bits}"),
-            Self::Generic { index, .. } => write!(f, "generic.{index}"),
-            Self::Structure(id) => write!(f, "structure `{}`", id.0),
-            Self::Invalid => write!(f, "<invalid>"),
+        match &self.type_kind {
+            TypeKind::Boolean => write!(f, "boolean"),
+            TypeKind::Generic { index, .. } => write!(f, "generic {index}"),
+            TypeKind::Pointer(inner) => write!(f, "*{}", self.types.display(*inner)),
+            TypeKind::Invalid => write!(f, "invalid"),
+            TypeKind::Void => write!(f, "void"),
+            TypeKind::SignedInteger(bits) => write!(f, "i{bits}"),
+            TypeKind::UnsignedInteger(bits) => write!(f, "u{bits}"),
+            TypeKind::Structure(structure_id) => {
+                let structure = self.types.get_structure(*structure_id);
+                write!(f, "{}", structure.name)
+            }
         }
     }
 }
@@ -62,17 +81,6 @@ pub struct Types {
     map: HashMap<TypeKind, TypeId>,
 
     named: HashMap<String, TypeId>,
-
-    /// The ID of the built-in [`TypeKind::Void`] type.
-    void: TypeId,
-
-    /// The ID of the built-in [`TypeKind::Boolean`] type.
-    boolean: TypeId,
-
-    /// The ID of the built-in [`TypeKind::Invalid`] type.
-    invalid: TypeId,
-
-    string: TypeId,
 }
 
 impl Default for Types {
@@ -83,41 +91,25 @@ impl Default for Types {
             structures: Vec::new(),
             named: HashMap::new(),
             map: HashMap::new(),
-            void: TypeId(0),
-            boolean: TypeId(0),
-            invalid: TypeId(0),
-            string: TypeId(0),
         };
 
-        types.void = types.intern(TypeKind::Void);
-        types.boolean = types.intern(TypeKind::Boolean);
-        types.invalid = types.intern(TypeKind::Invalid);
-
-        let u8_type = types.intern(TypeKind::UnsignedInteger(8));
-        let pointer = types.intern(TypeKind::Pointer(u8_type));
-        let length = types.intern(TypeKind::UnsignedInteger(64));
-
-        types.string = types
-            .add_structure(Structure {
-                name: "string".to_string(),
-                fields: vec![
-                    StructureField {
-                        name: "pointer".to_string(),
-                        r#type: pointer,
-                    },
-                    StructureField {
-                        name: "length".to_string(),
-                        r#type: length,
-                    },
-                ],
-            })
-            .expect("string is the first named type");
+        assert_eq!(types.intern(TypeKind::Invalid), TypeId::INVALID);
+        assert_eq!(types.intern(TypeKind::Void), TypeId::VOID);
+        assert_eq!(types.intern(TypeKind::Boolean), TypeId::BOOLEAN);
 
         types
     }
 }
 
 impl Types {
+    pub fn display(&'_ self, type_id: TypeId) -> TypeDisplay<'_> {
+        self.display_kind(*self.get(type_id))
+    }
+
+    pub fn display_kind(&'_ self, type_kind: TypeKind) -> TypeDisplay<'_> {
+        TypeDisplay { types: self, type_kind }
+    }
+
     pub fn substitute_generic_type(&mut self, id: TypeId, type_arguments: &[TypeId]) -> TypeId {
         match *self.get(id) {
             TypeKind::Generic { index, .. } => type_arguments[index as usize],
@@ -129,25 +121,6 @@ impl Types {
 
             _ => id,
         }
-    }
-
-    /// Return the ID of the built-in [`TypeKind::Void`] type.
-    pub const fn void(&self) -> TypeId {
-        self.void
-    }
-
-    /// Return the ID of the built-in [`TypeKind::Boolean`] type.
-    pub const fn boolean(&self) -> TypeId {
-        self.boolean
-    }
-
-    /// Return the ID of the built-in [`TypeKind::Invalid`] type.
-    pub const fn invalid(&self) -> TypeId {
-        self.invalid
-    }
-
-    pub const fn string(&self) -> TypeId {
-        self.string
     }
 
     /// Retrieves the [`TypeKind`] associated with the provided [`TypeId`].

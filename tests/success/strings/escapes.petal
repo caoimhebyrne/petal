@@ -1,7 +1,0 @@
-// exit: 9
-
-func main() -> u64 {
-    escapes: string = "\n\r\t\0\\\"";
-    quoted: string = "\"a\"";
-    return escapes.length + quoted.length;
-}

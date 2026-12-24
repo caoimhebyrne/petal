@@ -1,4 +1,4 @@
-// error: value type 'boolean' does not match variable's type of 'u8'
+// error: expected type 'u8', but got a value of type 'boolean'
 
 func foo() {
     foo: u8 = 0;

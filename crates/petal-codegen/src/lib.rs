@@ -94,7 +94,7 @@ impl Codegen<'_> {
             signature.params.push(AbiParam::new(value_type));
         }
 
-        if function.return_type_id != self.types.void() {
+        if function.return_type_id != TypeId::VOID {
             let r#type = self.type_of(function.return_type_id);
             signature.returns.push(AbiParam::new(r#type));
         }

@@ -1,6 +1,6 @@
 use petal_ast::{Definition, DefinitionKind, TypeDefinitionKind};
 
-use crate::{Local, Parameter, Signature, Structure, StructureField, TypeKind, Typechecker};
+use crate::{Local, Parameter, Signature, Structure, StructureField, TypeId, TypeKind, Typechecker};
 
 impl Typechecker {
     pub(super) fn declare_definition(&mut self, definition: &Definition) {
@@ -35,7 +35,7 @@ impl Typechecker {
 
                 let return_type = match &function.return_type {
                     Some(expression) => self.resolve(expression),
-                    None => self.result.types.void(),
+                    None => TypeId::VOID,
                 };
 
                 // todo(typechecker): this should recursively check (i.e. it cannot return a pointer to a structure).

@@ -185,7 +185,7 @@ impl IrFunctionBuilder<'_> {
         if let Some(sret) = sret {
             self.emit_void_instruction(instruction);
             Some(sret)
-        } else if expression_type == self.typechecker_result.types.void() {
+        } else if expression_type == TypeId::VOID {
             self.emit_void_instruction(instruction);
             None
         } else {

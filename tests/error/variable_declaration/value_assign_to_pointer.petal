@@ -1,4 +1,4 @@
-// error: value type 'u8' does not match variable's type of 'pointer (?)'
+// error: expected type '*u8', but got a value of type 'u8'
 
 func foo() {
     foo: *u8 = 0;

@@ -1,6 +1,6 @@
 use petal_ast::{ExpressionKind, Statement, StatementKind};
 
-use crate::{Local, Typechecker, expression::Context};
+use crate::{Local, TypeId, Typechecker};
 
 impl Typechecker {
     /// Checks the types involved in the provided statement.
@@ -46,21 +46,24 @@ impl Typechecker {
                     }
                 };
 
-                self.check_expression(&assignment.value, type_id, Context::VariableValue);
+                self.check_expression(&assignment.value, type_id);
             }
 
             StatementKind::Return(value) => {
                 let return_type = self.return_type.expect("return outside of function body?");
                 match value {
                     Some(value) => {
-                        self.check_expression(value, return_type, Context::ReturnValue);
+                        self.check_expression(value, return_type);
                     }
 
                     None => {
-                        if !self.types_match(return_type, self.result.types.void()) {
+                        if !return_type.matches(TypeId::VOID) {
                             self.error(
                                 statement.span,
-                                format!("cannot return void from function returning '{}'", self.ty(return_type)),
+                                format!(
+                                    "cannot return void from function returning '{}'",
+                                    self.result.types.display(return_type)
+                                ),
                             );
                         }
                     }
@@ -70,7 +73,7 @@ impl Typechecker {
             StatementKind::VariableDeclaration(variable_declaration) => {
                 // the type of the value must match the variable's type
                 let variable_type = self.resolve(&variable_declaration.r#type);
-                self.check_expression(&variable_declaration.value, variable_type, Context::VariableValue);
+                self.check_expression(&variable_declaration.value, variable_type);
                 self.declare_local(variable_declaration.name.clone(), variable_declaration.local_id);
 
                 self.result.locals.insert(variable_declaration.local_id, Local {
@@ -84,7 +87,7 @@ impl Typechecker {
             }
 
             StatementKind::If(r#if) => {
-                self.check_expression(&r#if.condition, self.result.types.boolean(), Context::Condition);
+                self.check_expression(&r#if.condition, TypeId::BOOLEAN);
 
                 self.check_block(&r#if.then_block, None);
 
@@ -94,7 +97,7 @@ impl Typechecker {
             }
 
             StatementKind::While(r#while) => {
-                self.check_expression(&r#while.condition, self.result.types.boolean(), Context::Condition);
+                self.check_expression(&r#while.condition, TypeId::BOOLEAN);
                 self.check_block(&r#while.block, None);
             }
         }

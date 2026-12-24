@@ -1,4 +1,4 @@
-// error: value type 'u8' does not match variable's type of 'i32'
+// error: expected type 'i32', but got a value of type 'u8'
 
 type Foo = struct {
     bar: i32,
@@ -7,10 +7,6 @@ type Foo = struct {
 func main() -> i32 {
     baz: u8 = 0;
 
-    // todo(error): the message for this is quite bad, it should be something like:
-    // > field 'baz' has type 'i32', but initializer has value of type 'u8'
-    // or maybe, if we want to keep it generic
-    // > expected a value of type 'i32', but got a value of type 'u8'
     foo: Foo = { .bar = baz };
 
     return 0;

@@ -179,7 +179,7 @@ impl IrFunctionBuilder<'_> {
             self.sret = Some((value_id, self.signature.return_type));
 
             // the return type is now void
-            self.function.return_type_id = self.typechecker_result.types.void();
+            self.function.return_type_id = TypeId::VOID;
         }
 
         for parameter in &self.signature.parameters {

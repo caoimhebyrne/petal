@@ -1,5 +1,5 @@
-// error: parameter's type is 'i32', but argument has type of 'boolean'
-// error: parameter's type is 'u8', but argument has type of 'i32'
+// error: expected type 'i32', but got a value of type 'boolean'
+// error: expected type 'u8', but got a value of type 'i32'
 
 func foo(bar: i32, baz: u8) {}
 

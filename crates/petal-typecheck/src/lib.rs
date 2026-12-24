@@ -161,11 +161,6 @@ impl Typechecker {
         }
     }
 
-    fn types_match(&self, a: TypeId, b: TypeId) -> bool {
-        let invalid = self.result.types.invalid();
-        a == b || a == invalid || b == invalid
-    }
-
     fn error(&mut self, span: Span, message: impl Into<String>) {
         self.result.diagnostics.push(Diagnostic::error(span, message));
     }
